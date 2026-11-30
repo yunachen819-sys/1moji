@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>压缩素材 · 1moji</title>
+  <meta name="description" content="把图片压成表情包上架规格：固定尺寸、指定格式、限制体积，全部在浏览器本地处理。">
+  <meta name="theme-color" content="#f4eedf">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-12">
+</head>
+<body data-page="compress">
+  <a class="skip-link" href="#compressWorkspace">跳到压缩工具</a>
+
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边导航">
+      <a class="brand" href="index.html" aria-label="1moji 首页">
+        <span class="brand-mark" aria-hidden="true">1</span>
+        <span class="brand-word">moji<em>表情包制造所</em></span>
+      </a>
+
+      <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
+
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item" href="studio.html">
+          <span class="nav-icon tint-yellow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
+          </span>
+          <span class="nav-text"><b>表情包生成</b><small>把灵感变成表情</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="nav-item is-current" href="toolbox.html" aria-current="page">
+          <span class="nav-icon tint-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 4.9L4 16.5V20h3.5l5.1-5.1a4 4 0 0 0 4.9-5.4l-2.6 2.6-2-2 2.6-2.6Z"/><path d="M6.8 17.2h.01"/></svg>
+          </span>
+          <span class="nav-text"><b>工具箱</b><small>6 项上架规格速查</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <div class="nav-group">
+          <a class="nav-main" href="index.html">
+            <span class="nav-icon tint-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+            </span>
+            <span class="nav-text"><b>作品集</b><small>历史与生成保存</small></span>
+            <span class="nav-count" aria-hidden="true">24</span>
+          </a>
+          <div class="subnav" aria-label="作品集分类">
+            <a href="index.html#library">全部作品</a>
+            <a href="index.html#history">浏览历史</a>
+            <a href="index.html#saved">生成保存</a>
+          </div>
+        </div>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="tape" aria-hidden="true"></span>
+        <p class="note-kicker">压缩宣言</p>
+        <p class="note-quote">“交图之前，<br>先过一遍规格。”</p>
+        <span class="note-sign">— 1moji 工具箱</span>
+      </div>
+
+      <div class="sidebar-foot">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>本地处理 · 不上传</span>
+        <span class="foot-year">© 2026</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <a class="mobile-brand" href="index.html" aria-label="1moji 首页">
+          <span class="brand-mark" aria-hidden="true">1</span>moji
+        </a>
+        <div class="crumb">
+          <span class="crumb-dot" aria-hidden="true"></span>
+          <span>首页</span>
+          <span class="slash">/</span>
+          <a class="crumb-link" href="toolbox.html">工具箱</a>
+          <span class="slash">/</span>
+          <span class="current">压缩</span>
+          <span class="en">COMPRESS</span>
+        </div>
+        <div class="topbar-right">
+          <a class="studio-back" href="toolbox.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
+            返回工具箱
+          </a>
+        </div>
+      </header>
+
+      <div class="compress-wrap">
+        <header class="compress-head">
+          <div class="compress-title-row">
+            <div class="compress-title-group">
+              <span class="compress-type-icon" id="typeIcon" aria-hidden="true"></span>
+              <div>
+                <p class="section-kicker">COMPRESS · 规格处理</p>
+                <h1 id="compressTitle">压缩表情包</h1>
+                <p class="compress-lede" id="compressLede">居中裁切、改成规定格式，并压到规格以内。</p>
+              </div>
+            </div>
+            <div class="compress-spec-badge" id="compressBadge">240 × 240 · ≤ 500 KB</div>
+          </div>
+
+          <nav class="compress-switch" id="compressSwitch" aria-label="切换素材类型">
+            <a href="compress.html?type=sticker" data-type="sticker">表情包</a>
+            <a href="compress.html?type=banner" data-type="banner">详情页横幅</a>
+            <a href="compress.html?type=cover" data-type="cover">表情封面图</a>
+            <a href="compress.html?type=icon" data-type="icon">聊天页图标</a>
+            <a href="compress.html?type=avatar" data-type="avatar">艺术家头像</a>
+            <a href="compress.html?type=artist-banner" data-type="artist-banner">艺术家主页横幅</a>
+          </nav>
+        </header>
+
+        <div class="sticker-config" id="stickerConfig" hidden>
+          <div class="output-type-row">
+            <div class="output-type-heading">
+              <span class="output-type-label">输出类型</span>
+              <small>点击切换压缩方式</small>
+            </div>
+            <div class="output-type-switch" role="group" aria-label="选择压缩方式">
+              <button class="output-type-btn is-active" type="button" data-sticker-mode="static" aria-pressed="true">
+                <span class="output-mode-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m5.5 17 4-4 3 3 2-2 4 4"/></svg>
+                </span>
+                <span class="output-mode-text"><b>静态压缩</b><small>PNG / JPEG</small></span>
+                <span class="output-mode-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="output-type-btn" type="button" data-sticker-mode="dynamic" aria-pressed="false">
+                <span class="output-mode-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5v-7Z"/></svg>
+                </span>
+                <span class="output-mode-text"><b>动态压缩</b><small>MP4</small></span>
+                <span class="output-mode-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+            <span class="output-mode-now" id="modeNow">当前：静态压缩</span>
+          </div>
+          <div class="sticker-spec-strip">
+            <div class="sticker-spec"><span>尺寸</span><b>240 × 240</b></div>
+            <div class="sticker-spec"><span>文件上限</span><b>500 KB</b></div>
+            <div class="sticker-spec"><span>输出格式</span><b id="stickerOutputFormat">自动（PNG / JPEG）</b></div>
+            <div class="sticker-spec"><span>接受格式</span><b id="stickerAcceptFormat">PNG / JPEG</b></div>
+          </div>
+        </div>
+
+        <div class="compress-workspace" id="compressWorkspace">
+          <section class="compress-stage" aria-label="图片预览">
+            <div class="stage-head">
+              <span class="stage-label" id="stageLabel">上传原图</span>
+              <span class="stage-status" id="stageStatus">等待图片</span>
+            </div>
+
+            <label class="dropzone compress-drop" id="dropzone">
+              <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 15v4h14v-4"/></svg>
+              <b>把图拖进来，或点击选择</b>
+              <small id="dropHint">支持 JPG / PNG / WEBP / GIF · 图片不会上传</small>
+            </label>
+
+            <div class="preview-wrap" id="previewWrap" hidden>
+              <div class="preview-checker">
+                <img id="previewImg" alt="压缩后的预览">
+                <span class="preview-corner">OUTPUT</span>
+              </div>
+              <div class="preview-meta">
+                <span id="previewMeta">—</span>
+                <button class="mini-btn" id="changeFileBtn" type="button">换一张</button>
+              </div>
+            </div>
+
+            <div class="stage-loading" id="stageLoading" hidden>
+              <div class="loader-doodle">
+                <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/></svg>
+                <b>压</b>
+              </div>
+              <p id="loadingText">正在压缩…</p>
+              <span>LOCAL PROCESSING</span>
+            </div>
+
+            <p class="stage-hint" id="stageHint">所有处理都在浏览器本地完成，图片不会上传。</p>
+          </section>
+
+          <aside class="compress-panel" aria-label="压缩设置">
+            <div class="panel-block spec-block" id="specBlock">
+              <p class="panel-kicker">SPEC / 必须满足</p>
+              <h2 id="specTitle">表情包</h2>
+              <div class="spec-rule-list" id="specRules"></div>
+            </div>
+
+            <div class="panel-block panel-output-block">
+              <div class="panel-field-head">
+                <label for="formatSelect">输出格式</label>
+                <span id="formatNote">按规格锁定</span>
+              </div>
+              <select id="formatSelect"></select>
+            </div>
+
+            <div class="panel-block panel-size-block">
+              <div class="panel-field-head">
+                <span>输出尺寸</span>
+                <span class="fixed-chip">固定</span>
+              </div>
+              <p class="fixed-value" id="fixedSize">240 × 240 px</p>
+            </div>
+
+            <div class="panel-block before-block" id="beforeBlock" hidden>
+              <p class="panel-kicker">INPUT / 原图</p>
+              <div class="info-rows" id="beforeInfo"></div>
+            </div>
+
+            <div class="panel-actions">
+              <button class="compress-btn" id="downloadBtn" type="button" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                下载合规文件
+              </button>
+              <button class="mini-btn" id="resetBtn" type="button" disabled>清空重来</button>
+            </div>
+
+            <div class="compress-result" id="resultBox" hidden>
+              <div class="result-icon" id="resultIcon" aria-hidden="true">✓</div>
+              <div>
+                <b id="resultTitle">符合规格</b>
+                <p id="resultText">—</p>
+              </div>
+            </div>
+
+            <p class="panel-note">默认居中裁切，不拉伸；体积上限是硬要求，压不到会提示。</p>
+          </aside>
+        </div>
+
+        <div class="compress-footnote">
+          <span>1MOJI · LOCAL COMPRESSOR</span>
+          <p>规格按平台要求整理，具体以官方后台最新规则为准。处理过程不读取、不上传你的文件。</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/common.js" defer></script>
+  <script type="module" src="assets/js/compress.js?v=20261130-8"></script>
+</body>
+</html>

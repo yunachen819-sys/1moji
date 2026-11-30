@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>表情包生成 · 1moji</title>
+  <meta name="description" content="1moji 表情包生成：选主题、风格、性格，生成专属 IP 形象，再选择静态或动态，在同一页配置整套表情包。">
+  <meta name="theme-color" content="#f4eedf">
+  <meta property="og:title" content="表情包生成 · 1moji">
+  <meta property="og:description" content="选主题、风格、性格，生成专属 IP 形象，再选择静态或动态并配置整套表情包。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/covers/maodan.webp">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-12">
+</head>
+<body data-page="studio">
+  <a class="skip-link" href="#step-theme">跳到表情包生成</a>
+
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边导航">
+      <a class="brand" href="index.html" aria-label="1moji 首页">
+        <span class="brand-mark" aria-hidden="true">1</span>
+        <span class="brand-word">moji<em>表情包制造所</em></span>
+      </a>
+
+      <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
+
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item is-current" href="studio.html" aria-current="page">
+          <span class="nav-icon tint-yellow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
+          </span>
+          <span class="nav-text"><b>表情包生成</b><small>把灵感变成表情</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="nav-item" href="toolbox.html">
+          <span class="nav-icon tint-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 4.9L4 16.5V20h3.5l5.1-5.1a4 4 0 0 0 4.9-5.4l-2.6 2.6-2-2 2.6-2.6Z"/><path d="M6.8 17.2h.01"/></svg>
+          </span>
+          <span class="nav-text"><b>工具箱</b><small>6 项上架规格速查</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <div class="nav-group">
+          <a class="nav-main" href="index.html">
+            <span class="nav-icon tint-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+            </span>
+            <span class="nav-text"><b>作品集</b><small>历史与生成保存</small></span>
+            <span class="nav-count" aria-hidden="true">24</span>
+          </a>
+          <div class="subnav" aria-label="作品集分类">
+            <a href="index.html#library">全部作品</a>
+            <a href="index.html#history">浏览历史</a>
+            <a href="index.html#saved">生成保存</a>
+          </div>
+        </div>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="tape" aria-hidden="true"></span>
+        <p class="note-kicker">今日份灵感</p>
+        <p class="note-quote">“先造一个 IP，<br>再做一套表情。”</p>
+        <span class="note-sign">— 1moji 工作台</span>
+      </div>
+
+      <div class="sidebar-foot">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>工具在线 · 一直免费</span>
+        <span class="foot-year">© 2026</span>
+      </div>
+    </aside>
+
+    <main class="main studio-main">
+      <header class="topbar">
+        <a class="mobile-brand" href="index.html" aria-label="1moji 首页">
+          <span class="brand-mark" aria-hidden="true">1</span>moji
+        </a>
+        <div class="crumb">
+          <span class="crumb-dot" aria-hidden="true"></span>
+          <span>首页</span>
+          <span class="slash">/</span>
+          <span class="current">表情包生成</span>
+          <span class="en">CREATE</span>
+        </div>
+        <div class="topbar-right">
+          <a class="studio-back" href="index.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
+            回到作品集
+          </a>
+        </div>
+      </header>
+      <div class="maker-wrap">
+        <header class="maker-head maker-head--compact">
+          <div class="maker-head-copy">
+            <p class="section-kicker">1MOJI · CREATE</p>
+            <h1>生成内容</h1>
+            <p class="maker-lede">一个页面完成：主题 → 风格 → 性格 → IP 形象 → 静态 / 动态 → 表情包配置</p>
+          </div>
+          <div class="maker-progress-pill" role="status" aria-live="polite">
+            <span>进度</span>
+            <b id="progressCount">0</b>
+            <span>/ 6</span>
+          </div>
+        </header>
+
+        <div class="maker-flow">
+          <!-- 01 主题 -->
+          <section class="maker-step is-active" id="step-theme" data-step="theme" aria-labelledby="themeTitle">
+            <header class="maker-step-head">
+              <span class="step-number" aria-hidden="true">1</span>
+              <div class="step-title">
+                <p class="step-kicker">STEP 01 / 主题</p>
+                <h2 id="themeTitle">选择主题</h2>
+                <p class="step-sub">先决定这组表情包要讲什么故事</p>
+              </div>
+              <span class="step-state" id="themeState">0 / 1</span>
+            </header>
+            <div class="step-body">
+              <div class="custom-topic">
+                <div class="field-head"><span class="scribble-mark" aria-hidden="true">✎</span> 自定义主题 <small>输入后点击确认</small></div>
+                <div class="custom-inline">
+                  <input id="customTheme" maxlength="12" placeholder="例如：加班、周一、下雨天…" autocomplete="off">
+                  <button class="mini-btn" id="useCustomTheme" type="button">✓ 确认</button>
+                </div>
+              </div>
+
+              <div class="topic-grid" id="themeOptions" role="radiogroup" aria-label="选择主题"></div>
+
+              <div class="step-foot">
+                <p class="step-hint">主题会决定这组 IP 的故事、名字和台词方向。</p>
+                <div class="step-foot-right">
+                  <span class="selection-count" id="themeCount">已选 0 / 1 个主题</span>
+                  <button class="step-next" type="button" data-next="style" disabled>
+                    下一步
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 02 风格 -->
+          <section class="maker-step" id="step-style" data-step="style" aria-labelledby="styleTitle">
+            <header class="maker-step-head">
+              <span class="step-number" aria-hidden="true">2</span>
+              <div class="step-title">
+                <p class="step-kicker">STEP 02 / 风格</p>
+                <h2 id="styleTitle">选择风格</h2>
+                <p class="step-sub">决定画面的质感与配色方向，最多选 5 个</p>
+              </div>
+              <span class="step-state" id="styleState">0 / 5</span>
+            </header>
+            <div class="step-body">
+              <div class="style-group">
+                <div class="group-label"><span class="group-dot"></span>推荐风格</div>
+                <div class="style-tiles" id="styleRecommended" role="group" aria-label="推荐风格"></div>
+              </div>
+              <div class="style-group">
+                <div class="group-label"><span class="group-dot"></span>基础风格</div>
+                <div class="style-tiles" id="styleBasic" role="group" aria-label="基础风格"></div>
+              </div>
+              <div class="style-group">
+                <div class="group-label"><span class="group-dot"></span>进阶专业</div>
+                <div class="style-tiles" id="styleAdvanced" role="group" aria-label="进阶专业"></div>
+              </div>
+
+              <div class="custom-style-row">
+                <div class="field-head"><span class="scribble-mark" aria-hidden="true">＋</span> 自定义风格 <small>最多补充 5 个</small></div>
+                <div class="custom-inline">
+                  <input id="customStyle" maxlength="12" placeholder="输入自定义风格名称…" autocomplete="off">
+                  <button class="mini-btn" id="addCustomStyle" type="button">+ 添加</button>
+                </div>
+                <div class="custom-style-list" id="customStyleList" hidden></div>
+              </div>
+
+              <div class="step-foot">
+                <p class="step-hint">第一个选中的风格会成为 IP 和整套表情的主视觉。</p>
+                <div class="step-foot-right">
+                  <span class="selection-count" id="styleCount">已选 0 / 5 个风格</span>
+                  <button class="step-next" type="button" data-next="personality" disabled>
+                    下一步
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 03 性格 -->
+          <section class="maker-step" id="step-personality" data-step="personality" aria-labelledby="personalityTitle">
+            <header class="maker-step-head">
+              <span class="step-number" aria-hidden="true">3</span>
+              <div class="step-title">
+                <p class="step-kicker">STEP 03 / 性格</p>
+                <h2 id="personalityTitle">选择性格</h2>
+                <p class="step-sub">让 IP 形象有自己的说话方式，最多选 5 个</p>
+              </div>
+              <span class="step-state" id="personalityState">0 / 5</span>
+            </header>
+            <div class="step-body">
+              <div class="personality-groups">
+                <div class="personality-group">
+                  <div class="group-label"><span class="group-dot"></span>性格标签</div>
+                  <div class="p-chips" id="personalityBasic" role="group" aria-label="性格标签"></div>
+                </div>
+                <div class="personality-group">
+                  <div class="group-label"><span class="group-dot group-dot--orange"></span>进阶专业词</div>
+                  <div class="p-chips" id="personalityAdvanced" role="group" aria-label="进阶专业词"></div>
+                </div>
+              </div>
+              <div class="step-foot">
+                <p class="step-hint">多选会叠加成它的脾气，第一个选中的会决定出场表情。</p>
+                <div class="step-foot-right">
+                  <span class="selection-count" id="personalityCount">已选 0 / 5 个性格</span>
+                  <button class="step-next" type="button" data-next="ip" disabled>
+                    下一步
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 04 IP 形象 -->
+          <section class="maker-step" id="step-ip" data-step="ip" aria-labelledby="ipTitle">
+            <header class="maker-step-head">
+              <span class="step-number" aria-hidden="true">4</span>
+              <div class="step-title">
+                <p class="step-kicker">STEP 04 / IP 形象</p>
+                <h2 id="ipTitle">生成 IP 形象</h2>
+                <p class="step-sub">选择类型，再补充描述，生成这一系列的主角</p>
+              </div>
+              <span class="step-state" id="ipState">待生成</span>
+            </header>
+            <div class="step-body">
+              <div class="choice-summary" id="choiceSummary">
+                <div class="choice-pill"><span>主题</span><b id="sumTheme">—</b></div>
+                <div class="choice-pill"><span>风格</span><b id="sumStyles">—</b></div>
+                <div class="choice-pill"><span>性格</span><b id="sumPersonalities">—</b></div>
+                <p id="ipReadyNote">先选主题、风格和性格。</p>
+              </div>
+
+              <div class="ip-builder" id="ipBuilder">
+                <div class="entity-block">
+                  <div class="quick-type-label"><span class="scribble-mark" aria-hidden="true">↳</span> 快捷类型 <small>选择 IP 的形态，可不选</small></div>
+                  <div class="quick-types entity-quick" id="entityOptions" role="radiogroup" aria-label="选择 IP 类型"></div>
+                </div>
+
+                <div class="custom-desc ip-desc">
+                  <div class="field-head"><span class="scribble-mark" aria-hidden="true">✎</span> 自定义描述 <small>可选</small></div>
+                  <div class="textarea-wrap">
+                    <textarea id="customDesc" maxlength="60" placeholder="描述你想要的形象，如：戴着风火轮的鸡蛋、每天想下班的小猫…"></textarea>
+                    <div class="textarea-foot">
+                      <button class="mini-btn" id="randomDesc" type="button">✷ 随机生成描述</button>
+                      <span id="descCount">0 / 60</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ip-cta-row">
+                  <p class="ip-hint" id="ipHint">先完成主题、风格和性格</p>
+                  <button class="ip-generate-btn" id="generateIpBtn" type="button" disabled>
+                    <span class="gen-spark" aria-hidden="true">✷</span>
+                    生成我的 IP 形象
+                    <span class="gen-spark gen-spark--small" aria-hidden="true">✦</span>
+                  </button>
+                </div>
+
+                <div class="ip-result" id="ipResult" hidden>
+                  <div class="ip-stage style-hand" id="ipStage">
+                    <span class="tape" aria-hidden="true"></span>
+                    <span class="ip-stage-label">NEW IP · 001</span>
+                    <img id="ipImage" src="assets/img/stickers/maodan/happy.png" alt="生成的 IP 形象">
+                    <span class="ip-stage-badge" id="ipBadge">ANIMAL · HAND</span>
+                    <span class="ip-stage-spark ip-stage-spark--a" aria-hidden="true">✷</span>
+                    <span class="ip-stage-spark ip-stage-spark--b" aria-hidden="true">✦</span>
+                  </div>
+                  <div class="ip-info">
+                    <p class="ip-kicker">YOUR NEW IP · 你的专属形象</p>
+                    <div class="ip-name-row">
+                      <h3 id="ipName">奶团</h3>
+                      <span class="ip-name-stamp">ORIGINAL</span>
+                    </div>
+                    <p class="ip-tagline" id="ipTagline">看起来很好捏，实际上也确实很好捏。</p>
+                    <p class="ip-quote" id="ipCustomQuote" hidden></p>
+                    <div class="ip-tags" id="ipTags"></div>
+                    <div class="ip-palette-row">
+                      <span>PALETTE</span>
+                      <div class="ip-palette" id="ipPalette"></div>
+                    </div>
+                    <div class="ip-actions">
+                      <button class="btn btn--paper" id="regenerateIpBtn" type="button">换一个形象</button>
+                      <button class="btn btn--paper" id="renameIpBtn" type="button">换个名字</button>
+                    </div>
+                    <p class="ip-demo-note">演示版：形象由内置原创原型按你的选择组合生成，接入模型后可生成全新画面。</p>
+                  </div>
+                </div>
+
+                <div class="ip-loading" id="ipLoading" hidden>
+                  <div class="loader-doodle">
+                    <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/></svg>
+                    <b>捏</b>
+                  </div>
+                  <p class="loading-text" id="ipLoadingText">正在把灵感捏成形象…</p>
+                  <p class="loading-sub">DRAWING YOUR NEW IP</p>
+                </div>
+              </div>
+
+              <div class="step-foot" id="ipNext" hidden>
+                <p class="step-hint">形象已经生成，下一步决定它是静的还是会动。</p>
+                <div class="step-foot-right">
+                  <button class="step-next" type="button" data-next="mode">
+                    下一步：选择形式
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 05 静态 / 动态 -->
+          <section class="maker-step is-locked" id="step-mode" data-step="mode" aria-labelledby="modeTitle">
+            <header class="maker-step-head">
+              <span class="step-number" aria-hidden="true">5</span>
+              <div class="step-title">
+                <p class="step-kicker">STEP 05 / 表情包形式</p>
+                <h2 id="modeTitle">选择表情包形式</h2>
+                <p class="step-sub">IP 形象生成后才能选择</p>
+              </div>
+              <span class="step-state" id="modeState">先生成 IP</span>
+            </header>
+            <div class="step-body">
+              <div class="mode-grid" id="modeOptions">
+                <button class="mode-card" type="button" data-mode="static" aria-pressed="false">
+                  <span class="mode-check" aria-hidden="true">✓</span>
+                  <span class="mode-art mode-art--static" aria-hidden="true">
+                    <span class="mini-sticker mini-sticker--a"><img data-mode-img="0" src="assets/img/stickers/maodan/smug.png" alt=""></span>
+                    <span class="mini-sticker mini-sticker--b"><img data-mode-img="1" src="assets/img/stickers/maodan/happy.png" alt=""></span>
+                    <span class="mini-sticker mini-sticker--c"><img data-mode-img="2" src="assets/img/stickers/maodan/sleep.png" alt=""></span>
+                    <span class="mode-format">PNG</span>
+                  </span>
+                  <span class="mode-copy">
+                    <span class="mode-badge">轻量</span>
+                    <b class="mode-title">静态表情包</b>
+                    <span class="mode-desc">一张图说一句话，加载快，适合微信上架和日常斗图。</span>
+                    <span class="mode-detail">PNG · 240 × 240</span>
+                  </span>
+                </button>
+
+                <button class="mode-card" type="button" data-mode="dynamic" aria-pressed="false">
+                  <span class="mode-check" aria-hidden="true">✓</span>
+                  <span class="mode-art mode-art--dynamic" aria-hidden="true">
+                    <img data-mode-img="3" class="mode-wiggle" src="assets/img/stickers/maodan/angry.png" alt="">
+                    <span class="mode-play">▶</span>
+                    <span class="mode-format">WEBM</span>
+                  </span>
+                  <span class="mode-copy">
+                    <span class="mode-badge">会动</span>
+                    <b class="mode-title">动态表情包</b>
+                    <span class="mode-desc">轻盈动效，情绪更到位。演示版导出整套循环动效视频。</span>
+                    <span class="mode-detail">循环动效 · WebM 演示</span>
+                  </span>
+                </button>
+              </div>
+              <div class="step-foot" id="modeNext" hidden>
+                <p class="step-hint">选好形式，就可以配置整套表情的文案、数量和尺寸了。</p>
+                <div class="step-foot-right">
+                  <button class="step-next" type="button" data-next="pack">
+                    下一步：配置表情包
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 06 配置表情包 -->
+          <section class="maker-step is-locked" id="step-pack" data-step="pack" aria-labelledby="packTitle">
+            <header class="maker-step-head">
+              <span class="step-number" aria-hidden="true">6</span>
+              <div class="step-title">
+                <p class="step-kicker">STEP 06 / 配置表情包</p>
+                <h2 id="packTitle">配置表情包</h2>
+                <p class="step-sub">填写文案、数量和尺寸，生成结果只在本页预览</p>
+              </div>
+              <span class="step-state" id="packState">先选类型</span>
+            </header>
+            <div class="step-body">
+              <div class="pack-layout">
+                <div class="pack-form">
+                  <label class="pack-name-field">
+                    <span>表情包名称</span>
+                    <input id="packName" maxlength="14" placeholder="给这套表情起个名字">
+                  </label>
+
+                  <label class="pack-captions-field">
+                    <span>表情文案 <small>每行一条，数量不够会自动补齐</small></span>
+                    <textarea id="packCaptions" rows="5" maxlength="500" placeholder="今天也要开心呀&#10;我裂开了&#10;摸鱼中"></textarea>
+                  </label>
+
+                  <div class="pack-selects">
+                    <label>
+                      <span>生成数量</span>
+                      <select id="packAmount">
+                        <option value="3">3 张</option>
+                        <option value="6">6 张</option>
+                        <option value="8">8 张</option>
+                        <option value="12">12 张</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>输出尺寸</span>
+                      <select id="outputSize">
+                        <option value="240">240 × 240 · 微信</option>
+                        <option value="512">512 × 512</option>
+                        <option value="1024">1024 × 1024</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div class="pack-summary-line" id="packMeta">先完成 IP 形象和形式选择。</div>
+
+                  <button class="ip-generate-btn pack-generate-btn" id="generatePackBtn" type="button" disabled>
+                    <span class="gen-spark" aria-hidden="true">✷</span>
+                    生成整套表情
+                  </button>
+                  <p class="pack-hint">单枚会按所选尺寸导出；整套还会额外生成一张排版预览图。</p>
+                </div>
+
+                <aside class="pack-preview">
+                  <div class="pack-cover" id="packCover">
+                    <span class="tape" aria-hidden="true"></span>
+                    <p class="cover-kicker">1MOJI · PACK</p>
+                    <img id="packCoverImg" src="assets/img/stickers/maodan/happy.png" alt="">
+                    <div class="cover-bottom">
+                      <h3 id="packCoverTitle">你的 IP 表情包</h3>
+                      <span id="packCoverMeta">先完成 IP</span>
+                    </div>
+                    <span class="cover-stamp">1moji</span>
+                  </div>
+                  <p class="cover-note">封面会跟着名称、数量和形式实时更新。</p>
+                </aside>
+
+                <div class="pack-loading" id="packLoading" hidden>
+                  <div class="loader-doodle">
+                    <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/></svg>
+                    <b>排</b>
+                  </div>
+                  <p class="loading-text" id="packLoadingText">正在排版整套表情…</p>
+                  <p class="loading-sub">COMPOSING YOUR PACK</p>
+                </div>
+              </div>
+
+              <div class="pack-result" id="packResult" hidden>
+                <div class="result-head">
+                  <div>
+                    <p class="step-kicker">READY · 整套预览</p>
+                    <h3 id="packResultTitle">整套表情预览</h3>
+                  </div>
+                  <span class="result-meta" id="packResultMeta">3 枚 · 静态</span>
+                </div>
+                <p class="result-stale" id="packStale" hidden>配置有更新，点“重新生成”后生效。</p>
+                <div class="pack-result-grid" id="packResultGrid"></div>
+                <div class="pack-actions">
+                  <button class="btn btn--ink" id="downloadPackBtn" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                    <span id="downloadPackLabel">下载整套预览图</span>
+                  </button>
+                  <button class="btn btn--yellow" id="savePackBtn" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4V4Z"/></svg>
+                    <span id="savePackLabel">存进作品集</span>
+                  </button>
+                  <button class="btn btn--paper" id="regeneratePackBtn" type="button">重新生成</button>
+                </div>
+                <p class="result-note">单枚下载为所选尺寸 PNG；选择动态时，可下载整套循环动效 WebM 演示。</p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="footer studio-foot">
+          <div class="footer-top">
+            <div class="footer-brand">
+              <span class="brand-mark" aria-hidden="true">1</span>
+              1moji
+              <span class="footer-tagline">先造一个 IP，再做一套表情。</span>
+            </div>
+            <div class="footer-links">
+              <a href="index.html">作品集</a>
+              <a href="index.html#history">浏览历史</a>
+              <a href="index.html#saved">生成保存</a>
+              <a href="toolbox.html">工具箱</a>
+              <span>© 2026 江梦晨 × 陈羽萱</span>
+            </div>
+          </div>
+          <div class="footer-bottom">
+            <p>原创作品 · 请勿商用 · 所有图片处理均在浏览器本地完成</p>
+            <p class="footer-demo">演示版说明：IP 形象为内置原创原型组合演示，未接入外部生成模型；动态导出格式为 WebM。</p>
+          </div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/data.js" defer></script>
+  <script src="assets/js/common.js" defer></script>
+  <script src="assets/js/studio.js?v=20261130-11" defer></script>
+</body>
+</html>

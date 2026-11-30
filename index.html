@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1moji · 把今天，做成表情包</title>
+  <meta name="description" content="1moji 表情包制造所：小毛蛋、马咩猪、土豆地雷三套原创表情作品集，零门槛生成你的专属表情包。">
+  <meta name="theme-color" content="#f4eedf">
+  <meta property="og:title" content="1moji · 把今天，做成表情包">
+  <meta property="og:description" content="三套原创表情作品集，零门槛生成属于你的那一枚。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/covers/maodan.webp">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-12">
+</head>
+<body data-page="home">
+  <a class="skip-link" href="#library">跳到作品集</a>
+
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边导航">
+      <a class="brand" href="index.html" aria-label="1moji 首页">
+        <span class="brand-mark" aria-hidden="true">1</span>
+        <span class="brand-word">moji<em>表情包制造所</em></span>
+      </a>
+
+      <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
+
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item" href="studio.html">
+          <span class="nav-icon tint-yellow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
+          </span>
+          <span class="nav-text"><b>表情包生成</b><small>把灵感变成表情</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="nav-item" href="toolbox.html">
+          <span class="nav-icon tint-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 4.9L4 16.5V20h3.5l5.1-5.1a4 4 0 0 0 4.9-5.4l-2.6 2.6-2-2 2.6-2.6Z"/><path d="M6.8 17.2h.01"/></svg>
+          </span>
+          <span class="nav-text"><b>工具箱</b><small>6 项上架规格速查</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <div class="nav-group is-current">
+          <a class="nav-main" href="index.html" aria-current="page">
+            <span class="nav-icon tint-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+            </span>
+            <span class="nav-text"><b>作品集</b><small>历史与生成保存</small></span>
+            <span class="nav-count" aria-hidden="true">24</span>
+          </a>
+          <div class="subnav" aria-label="作品集分类">
+            <button type="button" class="is-active" data-tab="works">全部作品</button>
+            <button type="button" data-tab="history">浏览历史</button>
+            <button type="button" data-tab="saved">生成保存</button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="tape" aria-hidden="true"></span>
+        <p class="note-kicker">今日份灵感</p>
+        <p class="note-quote">“把说不出口的话，<br>做成圆滚滚的表情。”</p>
+        <span class="note-sign">— 小毛蛋</span>
+      </div>
+
+      <div class="sidebar-foot">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>工具在线 · 一直免费</span>
+        <span class="foot-year">© 2026</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <a class="mobile-brand" href="index.html" aria-label="1moji 首页">
+          <span class="brand-mark" aria-hidden="true">1</span>moji
+        </a>
+        <div class="crumb">
+          <span class="crumb-dot" aria-hidden="true"></span>
+          <span>首页</span>
+          <span class="slash">/</span>
+          <span class="current">作品集</span>
+          <span class="en">GALLERY</span>
+        </div>
+        <div class="topbar-right">
+          <span class="top-note">三套原创 IP · 24 枚表情</span>
+          <button class="icon-btn" id="randomWork" type="button" title="随机看一套作品" aria-label="随机看一套作品">
+            <svg viewBox="0 0 24 24"><path d="M4 7h3.5l9 10H20M20 7h-3.5l-2.2 2.5M4 17h3.5l2.2-2.5"/><path d="M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-bg" aria-hidden="true">
+          <span class="hero-watermark">1moji</span>
+        </div>
+
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="eyebrow-star" aria-hidden="true">✷</span>
+            1MOJI · 表情包制造所
+          </div>
+          <h1 id="heroTitle">把今天，<br><span class="marker">做成表情包。</span></h1>
+          <p class="hero-lede">三只原创 IP 的日常切片，也是你的创作灵感库。不会画画也没关系，选个主题、捏个 IP，再做一整套表情。</p>
+          <div class="hero-actions">
+            <a class="btn btn--ink" href="studio.html">
+              开始生成
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+            </a>
+            <a class="btn btn--paper" href="#library">翻翻作品集</a>
+          </div>
+          <div class="hero-meta">
+            <div class="avatar-stack" aria-hidden="true">
+              <span><img src="assets/img/stickers/maodan/happy.png" alt=""></span>
+              <span><img src="assets/img/stickers/mamie/boba.png" alt=""></span>
+              <span><img src="assets/img/stickers/potato/blush.png" alt=""></span>
+            </div>
+            <p><b>2 小时</b> 搞定一套表情包<br><span>从灵感到上架，格式和尺寸交给我们</span></p>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <p class="hand-note">点一点，<br>会动哦</p>
+
+          <div class="showreel">
+            <span class="tape" aria-hidden="true"></span>
+            <div class="reel-head">
+              <span class="live">NOW SHOWING · 作品放映室</span>
+              <span id="reelIndex">REEL 01 / 08</span>
+            </div>
+            <div class="reel-frame">
+              <video id="reelVideo" muted autoplay playsinline preload="auto" poster="assets/img/stickers/maodan/smug.png" aria-label="小毛蛋表情短片">
+                你的浏览器不支持视频播放。
+              </video>
+              <div class="reel-caption">
+                <span id="reelTitle">小毛蛋 · 就这？</span>
+                <span class="tag" id="reelTag">#无语</span>
+              </div>
+            </div>
+            <div class="reel-controls">
+              <button class="reel-play" id="reelToggle" type="button" aria-label="暂停短片">
+                <svg id="reelToggleIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+              </button>
+              <div class="reel-dots" id="reelDots" role="tablist" aria-label="选择短片"></div>
+              <button class="reel-sound" id="reelSound" type="button" aria-label="打开声音">
+                <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4Z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button class="hero-sticker" id="heroSticker" type="button" aria-label="播放或暂停短片">
+            <img src="assets/img/stickers/maodan/happy.png" alt="小毛蛋开心贴纸">
+          </button>
+
+          <span class="hero-doodle-star hero-doodle-star--one" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/></svg>
+          </span>
+          <span class="hero-doodle-star hero-doodle-star--two" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg>
+          </span>
+        </div>
+      </section>
+
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-track">
+          <span>原创 IP · 小毛蛋 / 马咩猪 / 土豆地雷</span>
+          <span>240 × 240 微信规格</span>
+          <span>一键压缩 · 格式体检</span>
+          <span>核心功能一直免费</span>
+          <span>原创 IP · 小毛蛋 / 马咩猪 / 土豆地雷</span>
+          <span>240 × 240 微信规格</span>
+          <span>一键压缩 · 格式体检</span>
+          <span>核心功能一直免费</span>
+        </div>
+      </div>
+
+      <section class="library" id="library" aria-labelledby="libraryTitle">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">SELECTED WORKS · 作品集</p>
+            <h2 id="libraryTitle">作品集 <span class="count-badge" id="libraryCount">03 套 · 24 枚</span></h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="作品集视图">
+            <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="works">全部作品</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-tab="history">浏览历史</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-tab="saved">生成保存 <span class="tab-count" id="savedTabCount" hidden>0</span></button>
+          </div>
+        </div>
+
+        <div class="library-tools" id="worksTools">
+          <div class="filters" id="filters" aria-label="按角色筛选">
+            <button class="chip is-active" type="button" data-filter="all">全部</button>
+            <button class="chip" type="button" data-filter="maodan">小毛蛋</button>
+            <button class="chip" type="button" data-filter="mamie">马咩猪</button>
+            <button class="chip" type="button" data-filter="potato">土豆地雷</button>
+          </div>
+          <div class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+            <input id="searchInput" type="search" placeholder="搜名字、标签或心情…" autocomplete="off" aria-label="搜索作品">
+          </div>
+        </div>
+
+        <div class="record-tools" id="recordTools" hidden>
+          <span id="recordHint"></span>
+          <button class="text-btn" type="button" id="clearRecord">清空记录</button>
+        </div>
+
+        <div class="works-grid" id="worksGrid" role="tabpanel" aria-live="polite"></div>
+
+        <div class="empty-state" id="libraryEmpty" hidden>
+          <img class="empty-sticker" src="assets/img/stickers/maodan/shocked.png" alt="">
+          <h3 id="emptyTitle">这里还空着</h3>
+          <p id="emptyText">去作品集里逛逛，或者直接生成一枚属于你的表情。</p>
+          <a class="btn btn--yellow" id="emptyAction" href="studio.html">去生成一枚</a>
+        </div>
+
+        <div class="library-cta" id="libraryCta">
+          <div class="cta-sticker" aria-hidden="true">
+            <img src="assets/img/stickers/maodan/nervous.png" alt="">
+          </div>
+          <div>
+            <p class="section-kicker">YOUR TURN · 轮到你啦</p>
+            <h3>没有找到想用的？那就捏一个。</h3>
+            <p>选主题、定风格、生成 IP，一次配完整套表情。</p>
+          </div>
+          <a class="btn btn--ink" href="studio.html">
+            去生成
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+      </section>
+
+      <section class="flow" id="flow" aria-labelledby="flowTitle">
+        <div class="flow-head">
+          <div>
+            <p class="section-kicker">HOW IT WORKS · 功能流程</p>
+            <h2 id="flowTitle">从灵感到上架，只要四步</h2>
+          </div>
+          <p class="flow-note">不用会 PS，也不用研究平台规则。<br>把麻烦的格式和尺寸交给我们。</p>
+        </div>
+
+        <ol class="flow-grid">
+          <li class="flow-step">
+            <div class="step-top">
+              <span class="step-no">01</span>
+              <span class="step-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 4h9l5 5v11H5z"/><path d="M14 4v5h5M8 13h8M8 16h5"/></svg>
+              </span>
+            </div>
+            <h3>挑一个主题</h3>
+            <p>人物、动物、植物、食物、物品，先给 IP 一个方向。</p>
+            <span class="step-tag">CHOOSE</span>
+          </li>
+          <li class="flow-step">
+            <div class="step-top">
+              <span class="step-no">02</span>
+              <span class="step-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 10h.01M15.5 10h.01M8.8 14.3c.8.8 1.9 1.2 3.2 1.2s2.4-.4 3.2-1.2"/></svg>
+              </span>
+            </div>
+            <h3>捏出 IP 形象</h3>
+            <p>选好风格和性格，让专属形象从灵感里出现。</p>
+            <span class="step-tag">CREATE</span>
+          </li>
+          <li class="flow-step">
+            <div class="step-top">
+              <span class="step-no">03</span>
+              <span class="step-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m10 8.5 5.5 3.5-5.5 3.5v-7Z"/></svg>
+              </span>
+            </div>
+            <h3>决定静态或动态</h3>
+            <p>轻量 PNG 或循环动效，按聊天场景来选。</p>
+            <span class="step-tag">MOTION</span>
+          </li>
+          <li class="flow-step">
+            <div class="step-top">
+              <span class="step-no">04</span>
+              <span class="step-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+              </span>
+            </div>
+            <h3>配置整套表情</h3>
+            <p>起名、选表情、存进作品集，一套直接带走。</p>
+            <span class="step-tag">READY</span>
+          </li>
+        </ol>
+
+        <div class="flow-bottom">
+          <p><span class="stamp">约 2h</span> 整套流程约 <strong>2 小时</strong>，利用碎片时间就能完成。</p>
+          <a class="btn btn--paper" href="studio.html">先造一个 IP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <span class="brand-mark" aria-hidden="true">1</span>
+            1moji
+            <span class="footer-tagline">让每一个有趣的灵魂，都拥有自己的表情包。</span>
+          </div>
+          <div class="footer-links">
+            <a href="#library">作品集</a>
+            <a href="studio.html">表情包生成</a>
+            <a href="toolbox.html">工具箱</a>
+            <a href="index.html#saved">生成保存</a>
+            <span>© 2026 江梦晨 × 陈羽萱</span>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <p>原创作品 · 请勿商用 · 站内所有角色版权归创作者所有</p>
+          <p class="footer-demo">Demo 说明：站内“生成”为内置原创素材的本地合成演示，未接入外部生成模型。所有图片处理均在浏览器本地完成。</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <dialog class="work-modal" id="workModal" aria-labelledby="modalTitle">
+    <div class="modal-shell">
+      <button class="modal-close" id="modalClose" type="button" aria-label="关闭作品详情">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="modal-art" id="modalArt">
+        <span class="tape" aria-hidden="true"></span>
+        <img id="modalCover" src="assets/img/covers/maodan.webp" alt="">
+        <div class="modal-art-badge"><span class="dot" aria-hidden="true"></span><span id="modalArtText">8 枚表情 · 原创 IP</span></div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-kicker" id="modalKicker">PACK 01 / 03</div>
+        <h2 class="modal-title" id="modalTitle">小毛蛋 · 打工人日常</h2>
+        <p class="modal-sub" id="modalSub">软乎乎地摆烂 · 8 枚表情</p>
+        <p class="modal-desc" id="modalDesc"></p>
+        <div class="modal-tags" id="modalTags"></div>
+
+        <div class="modal-section-label">
+          <span>STICKER SHEET · 表情一览</span>
+          <span id="modalStickerCount">共 8 枚</span>
+        </div>
+        <div class="sticker-grid" id="modalStickers"></div>
+
+        <div class="modal-actions">
+          <a class="btn btn--ink" id="modalGenerate" href="studio.html?character=maodan">
+            用这个角色生成
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          </a>
+          <button class="btn btn--paper" id="modalShuffle" type="button">换一套看看</button>
+        </div>
+        <p class="modal-hint">点击右上角关闭，或按 Esc。用这个角色生成会预填主题、类型、风格和性格。</p>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/js/data.js" defer></script>
+  <script src="assets/js/common.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>
