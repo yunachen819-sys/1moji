@@ -151,6 +151,111 @@
     }
   }
 
+  /* AI 短片体积较大，用 IndexedDB 保存原始 Blob，不塞进 localStorage。 */
+  const VIDEO_DB_NAME = "moji.creations.v1";
+  const VIDEO_STORE = "videos";
+  let videoDbPromise = null;
+
+  function openVideoDb() {
+    if (videoDbPromise) return videoDbPromise;
+    videoDbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error("当前浏览器不支持 IndexedDB，无法保存短片"));
+        return;
+      }
+      const request = indexedDB.open(VIDEO_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(VIDEO_STORE)) {
+          db.createObjectStore(VIDEO_STORE, { keyPath: "id" });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("短片数据库打开失败"));
+      request.onblocked = () => reject(new Error("短片数据库被其他页面占用，请关闭旧页面后重试"));
+    });
+    return videoDbPromise;
+  }
+
+  function notifyVideoCreations() {
+    window.dispatchEvent(new CustomEvent("moji:videos-changed"));
+  }
+
+  async function saveVideoCreation(record) {
+    if (!record || !record.id || !(record.blob instanceof Blob) || !record.blob.size) {
+      throw new Error("没有可保存的原始短片");
+    }
+    const db = await openVideoDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(VIDEO_STORE, "readwrite");
+      tx.objectStore(VIDEO_STORE).put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("短片保存失败"));
+      tx.onabort = () => reject(tx.error || new Error("短片保存被取消"));
+    });
+    notifyVideoCreations();
+    return record;
+  }
+
+  async function getVideoCreations() {
+    const db = await openVideoDb();
+    const records = await new Promise((resolve, reject) => {
+      const tx = db.transaction(VIDEO_STORE, "readonly");
+      const request = tx.objectStore(VIDEO_STORE).getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error || new Error("短片读取失败"));
+    });
+    return records.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  }
+
+  async function removeVideoCreation(id) {
+    const db = await openVideoDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(VIDEO_STORE, "readwrite");
+      tx.objectStore(VIDEO_STORE).delete(id);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("短片删除失败"));
+    });
+    notifyVideoCreations();
+  }
+
+  async function clearVideoCreations() {
+    const db = await openVideoDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(VIDEO_STORE, "readwrite");
+      tx.objectStore(VIDEO_STORE).clear();
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("短片清空失败"));
+    });
+    notifyVideoCreations();
+  }
+
+  async function compressVideo(blob, filename) {
+    if (!(blob instanceof Blob) || !blob.size) throw new Error("原始短片不存在，无法压缩");
+    const name = filename || "1moji-AI短片-压缩.mp4";
+    let response;
+    try {
+      response = await fetch(`/api/video/compress?name=${encodeURIComponent(name)}`, {
+        method: "POST",
+        headers: { "Content-Type": blob.type || "video/mp4" },
+        body: blob,
+      });
+    } catch (error) {
+      throw new Error("压缩服务没连上，请用 start.command 启动站点");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error((data.error && data.error.message) || `压缩失败（HTTP ${response.status}）`);
+    }
+    const compressed = await response.blob();
+    if (!compressed.size) throw new Error("压缩结果为空，请改用原版下载");
+    return {
+      blob: compressed,
+      originalSize: Number(response.headers.get("X-Original-Size")) || blob.size,
+      compressedSize: Number(response.headers.get("X-Compressed-Size")) || compressed.size,
+    };
+  }
+
   function initCommon() {
     // Sticker images that fail to load should not leave a broken icon.
     $$("img").forEach((img) => {
@@ -171,6 +276,11 @@
     saveCreation,
     removeSaved,
     clearSaved,
+    saveVideoCreation,
+    getVideoCreations,
+    removeVideoCreation,
+    clearVideoCreations,
+    compressVideo,
     timeAgo,
     formatBytes,
     downloadDataUrl,

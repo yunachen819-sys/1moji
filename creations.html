@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130-26">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201-2">
 </head>
 <body data-page="creations">
   <a class="skip-link" href="#savedPanel">跳到我的创作</a>
@@ -100,7 +100,7 @@
           <div>
             <p class="section-kicker">MY CREATIONS · 只属于你</p>
             <h1>我的创作</h1>
-            <p class="creations-lede">这里只放你自己生成和保存的表情包，和公开展示的作品集分开。数据只保存在当前浏览器。</p>
+            <p class="creations-lede">这里只放你自己生成和保存的表情包与 AI 短片。短片自动保存完整原版，只有下载时才压缩。</p>
           </div>
           <div class="creations-stats" aria-label="创作统计">
             <div class="creations-stat"><span>生成保存</span><b id="savedCount">0</b></div>
@@ -128,8 +128,8 @@
           <div class="creations-empty" id="savedEmpty" hidden>
             <img src="assets/img/stickers/maodan/nervous.png" alt="">
             <div>
-              <h3>还没有保存过表情</h3>
-              <p>去生成工作台捏好一套，点「存进我的创作」，它就会躺在这里。</p>
+              <h3>还没有保存过创作</h3>
+              <p>AI 短片生成后会自动保存完整原版；整套表情也可以手动存进来。</p>
               <a class="btn btn--yellow" href="studio.html">去生成一套</a>
             </div>
           </div>
@@ -176,8 +176,8 @@
             </div>
           </div>
           <div class="footer-bottom">
-            <p>生成保存与浏览历史只保存在当前浏览器 localStorage，不会上传服务器</p>
-            <p class="footer-demo">换浏览器、清理站点数据或使用无痕模式后，记录不会跟随。</p>
+            <p>图片与浏览历史保存在 localStorage；AI 短片原版保存在 IndexedDB，均只留在当前浏览器</p>
+            <p class="footer-demo">预览始终播放原版，点击“压缩下载”才压缩；清理站点数据后记录不会保留。</p>
           </div>
         </footer>
       </div>
@@ -185,8 +185,8 @@
   </div>
 
   <script src="assets/js/data.js" defer></script>
-  <script src="assets/js/common.js" defer></script>
-  <script src="assets/js/creations.js?v=20261130-1" defer></script>
+  <script src="assets/js/common.js?v=20261201-1" defer></script>
+  <script src="assets/js/creations.js?v=20261201-2" defer></script>
   <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

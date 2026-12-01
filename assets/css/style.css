@@ -1574,6 +1574,37 @@ button:disabled {
   filter: drop-shadow(0 5px 0 rgba(30, 27, 22, 0.08));
 }
 
+.saved-preview--video {
+  padding: 0;
+  background: #171411;
+}
+
+.saved-preview--video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.saved-original-badge {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 2;
+  padding: 3px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.92);
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.saved-card--video .saved-actions {
+  flex-wrap: wrap;
+}
+
 .saved-preview .saved-tape {
   top: -7px;
   left: 16px;
@@ -10627,6 +10658,31 @@ dialog.work-modal[open] {
   min-width: 0;
 }
 
+.ai-combo-binding {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border: 1px dashed var(--ink);
+  border-radius: 10px;
+  background: var(--yellow-soft);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.ai-combo-binding span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ai-combo-binding strong {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .ai-video-field {
   display: flex;
   flex-direction: column;
@@ -10878,6 +10934,162 @@ dialog.work-modal[open] {
   min-height: 34px;
   padding: 6px 12px;
   font-size: 10.5px;
+}
+
+/* 已生成结果：换组合继续生成时，之前的图片和短片仍然保留。 */
+.ai-history {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1.5px dashed var(--line-soft);
+}
+
+.ai-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ai-history-head h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.ai-history-head span {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--yellow-soft);
+  font-family: var(--font-hand);
+  font-size: 9px;
+}
+
+.ai-history > p {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.ai-history-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 11px;
+}
+
+.ai-history-item {
+  min-width: 0;
+  padding: 7px;
+  border: 1.2px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--paper-3);
+}
+
+.ai-history-art {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--white);
+}
+
+.ai-history-art img,
+.ai-history-art video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ai-history-art > span {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.88);
+  font-family: var(--font-hand);
+  font-size: 8px;
+  pointer-events: none;
+}
+
+.ai-history-copy {
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.ai-history-copy b,
+.ai-history-copy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-history-copy b {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ai-history-copy small {
+  margin-top: 2px;
+  font-size: 8.5px;
+  color: var(--muted);
+}
+
+.ai-history-copy .ai-history-save-state {
+  color: #486b51;
+}
+
+.ai-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ai-history-actions button {
+  min-height: 25px;
+  padding: 3px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.ai-history-actions button:hover {
+  border-color: var(--ink);
+  background: var(--yellow-soft);
+}
+
+.ai-history-actions button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.ai-history-actions .is-remove {
+  width: 25px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .ai-history-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .ai-history-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ---------- step 6 · combo builder ---------- */
@@ -11331,56 +11543,6 @@ dialog.work-modal[open] {
   font-size: 8px;
 }
 
-.combo-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.combo-prev,
-.combo-next {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 8px 15px;
-  border: 1px solid var(--ink);
-  border-radius: 10px;
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.combo-prev {
-  background: var(--white);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.combo-next {
-  background: #f5b18b;
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.combo-prev svg,
-.combo-next svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.combo-next:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-  box-shadow: none;
-}
-
 @media (max-width: 1100px) {
   .combo-builder {
     gap: 9px;
@@ -11459,16 +11621,6 @@ dialog.work-modal[open] {
     margin-left: auto;
   }
 
-  .combo-foot {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
-
-  .combo-prev,
-  .combo-next {
-    justify-content: center;
-    width: 100%;
-  }
 }
 
 /* AI IP candidate selection */

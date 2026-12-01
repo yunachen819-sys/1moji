@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130-26">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201-3">
 </head>
 <body data-page="studio">
   <a class="skip-link" href="#step-theme">跳到表情包生成</a>
@@ -516,17 +516,6 @@
                 <span class="combo-settings-note">每个组合生成 1 枚 · 最多 12 组</span>
               </div>
 
-              <div class="combo-foot">
-                <button class="combo-prev" id="comboPrev" type="button">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
-                  上一步
-                </button>
-                <button class="combo-next" id="comboNext" type="button" disabled>
-                  下一步
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
-                </button>
-              </div>
-
               <div class="pack-layout" hidden>
                 <div class="pack-form">
                   <label class="pack-name-field">
@@ -606,15 +595,10 @@
                 </div>
                 <div class="ai-video-body">
                   <div class="ai-video-form">
-                    <label class="ai-video-field">
-                      <span>画面描述 <small>留空会用当前 IP、主题和风格自动写一句</small></span>
-                      <textarea
-                        id="aiImagePrompt"
-                        rows="4"
-                        maxlength="600"
-                        placeholder="参考图里的角色，换成双手叉腰、得意大笑的姿势，手账贴纸质感，2D 扁平插画，透明背景"
-                      ></textarea>
-                    </label>
+                    <p class="ai-combo-binding">
+                      <span>本次生成</span>
+                      <strong id="aiImageCombo">先选择表情和动作</strong>
+                    </p>
                     <div class="pack-selects ai-video-selects">
                       <label>
                         <span>清晰度</span>
@@ -639,12 +623,11 @@
                     <div class="ai-video-actions">
                       <button class="ip-generate-btn ai-video-btn" id="generateImageBtn" type="button">
                         <span class="gen-spark" aria-hidden="true">✷</span>
-                        生成图片
+                        生成静态表情
                       </button>
-                      <button class="btn btn--paper" id="resetImagePromptBtn" type="button">重置描述</button>
                     </div>
                     <p class="ai-video-hint" id="aiImageHint">
-                      生成会消耗 TokenHub 额度，通常 30–120 秒；透明背景只支持 PNG，参考图会随请求上传。
+                      严格按上方所选的表情、动作和文案生成；生成会消耗 TokenHub 额度，通常 30–120 秒。
                     </p>
                   </div>
                   <div class="ai-video-stage">
@@ -670,6 +653,14 @@
                     </div>
                   </div>
                 </div>
+                <section class="ai-history" id="aiImageHistory" hidden aria-label="已生成的静态表情">
+                  <div class="ai-history-head">
+                    <h4>已生成的静态表情</h4>
+                    <span id="aiImageHistoryCount">0 张</span>
+                  </div>
+                  <p>继续选择新组合生成，之前的表情会保留在这里。</p>
+                  <div class="ai-history-grid" id="aiImageHistoryGrid"></div>
+                </section>
               </div>
 
               <!-- AI 短片 · TokenHub / MiniMax Video H3 Lite -->
@@ -686,15 +677,10 @@
                 </div>
                 <div class="ai-video-body">
                   <div class="ai-video-form">
-                    <label class="ai-video-field">
-                      <span>镜头描述 <small>留空会用主题、风格和性格自动写一句</small></span>
-                      <textarea
-                        id="aiVideoPrompt"
-                        rows="4"
-                        maxlength="7000"
-                        placeholder="它在桌面上挥手打招呼，镜头固定，动作自然，循环感"
-                      ></textarea>
-                    </label>
+                    <p class="ai-combo-binding">
+                      <span>本次生成</span>
+                      <strong id="aiVideoCombo">先选择表情和动作</strong>
+                    </p>
                     <div class="pack-selects ai-video-selects">
                       <label>
                         <span>时长</span>
@@ -717,12 +703,11 @@
                     <div class="ai-video-actions">
                       <button class="ip-generate-btn ai-video-btn" id="generateVideoBtn" type="button">
                         <span class="gen-spark" aria-hidden="true">✷</span>
-                        生成 AI 短片
+                        生成 IP 短片
                       </button>
-                      <button class="btn btn--paper" id="resetVideoPromptBtn" type="button">重置描述</button>
                     </div>
                     <p class="ai-video-hint" id="aiVideoHint">
-                      生成会消耗 TokenHub 额度，480P / 4 秒最省；首帧取当前 IP 形象，画幅跟随首帧。
+                      预览和自动保存都是完整原版；点击“压缩下载”时才压缩，也可选择“原版下载”。
                     </p>
                   </div>
                   <div class="ai-video-stage">
@@ -737,10 +722,21 @@
                     </div>
                     <div class="ai-video-meta" id="aiVideoMeta" hidden>
                       <span id="aiVideoMetaText"></span>
-                      <button class="btn btn--ink" id="downloadVideoBtn" type="button">下载 MP4</button>
+                      <div class="ai-video-buttons">
+                        <button class="btn btn--ink" id="downloadVideoBtn" type="button">压缩下载</button>
+                        <button class="btn btn--paper" id="downloadOriginalVideoBtn" type="button">原版下载</button>
+                      </div>
                     </div>
                   </div>
                 </div>
+                <section class="ai-history" id="aiVideoHistory" hidden aria-label="已生成的 IP 短片">
+                  <div class="ai-history-head">
+                    <h4>已生成的 IP 短片</h4>
+                    <span id="aiVideoHistoryCount">0 段</span>
+                  </div>
+                  <p>继续选择新组合生成，之前的短片会保留在这里。</p>
+                  <div class="ai-history-grid" id="aiVideoHistoryGrid"></div>
+                </section>
               </div>
 
               <div class="pack-result" id="packResult" hidden>
@@ -795,8 +791,8 @@
   </div>
 
   <script src="assets/js/data.js" defer></script>
-  <script src="assets/js/common.js" defer></script>
-  <script src="assets/js/studio.js?v=20261130-34" defer></script>
+  <script src="assets/js/common.js?v=20261201-1" defer></script>
+  <script src="assets/js/studio.js?v=20261201-4" defer></script>
   <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

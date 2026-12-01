@@ -17,8 +17,11 @@ import json
 import os
 import posixpath
 import re
+import shutil
 import socket
+import subprocess
 import sys
+import tempfile
 import time
 import uuid
 import urllib.error
@@ -46,6 +49,7 @@ RATIOS = ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
 
 MAX_PROMPT = 7000
 MAX_BODY = 24 * 1024 * 1024          # 24MB，base64 首帧 / 参考图足够
+MAX_VIDEO_BODY = 200 * 1024 * 1024   # 下载时压缩的原始短片上限 200MB
 MAX_FRAME = 10 * 1024 * 1024         # 首帧图片 ≤ 10MB（文档约束）
 IMAGE_PROMPT_MAX = 600
 IMAGE_SIZES = ("1K", "1.5K", "2K")
@@ -254,12 +258,15 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_HEAD()
 
     def do_POST(self):
-        path, _ = self.api_path()
+        path, query = self.api_path()
         if not path.startswith("/api/"):
             self.send_error(405, "Method Not Allowed")
             return
         if path == "/api/video/generate":
             self.handle_generate()
+            return
+        if path == "/api/video/compress":
+            self.handle_video_compress(query)
             return
         if path == "/api/image/generate":
             self.handle_image_generate()
@@ -427,10 +434,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         prompt = str(payload.get("prompt") or "").strip()
         if not prompt:
-            self.fail(400, "empty_prompt", "先写一句镜头描述，再生成短片")
+            self.fail(400, "empty_prompt", "请先在上方选好表情、动作和文案，再生成短片")
             return
         if len(prompt) > MAX_PROMPT:
-            self.fail(400, "prompt_too_long", "镜头描述最多 %d 个字符" % MAX_PROMPT)
+            self.fail(400, "prompt_too_long", "生成提示最多 %d 个字符" % MAX_PROMPT)
             return
 
         try:
@@ -531,10 +538,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         prompt = str(payload.get("prompt") or "").strip()
         if not prompt:
-            self.fail(400, "empty_prompt", "先写一句画面描述，再生成图片")
+            self.fail(400, "empty_prompt", "请先在上方选好表情、动作和文案，再生成图片")
             return
         if len(prompt) > IMAGE_PROMPT_MAX:
-            self.fail(400, "prompt_too_long", "画面描述最多 %d 个字符" % IMAGE_PROMPT_MAX)
+            self.fail(400, "prompt_too_long", "生成提示最多 %d 个字符" % IMAGE_PROMPT_MAX)
             return
 
         size = str(payload.get("size") or "1K").upper()
@@ -626,6 +633,101 @@ class Handler(SimpleHTTPRequestHandler):
                 "usage": data.get("tokenhub_usage"),
             },
         )
+
+    def handle_video_compress(self, query):
+        """只在用户点击下载时压缩；生成与预览始终使用原始视频。"""
+        srv = self.server
+        if not srv.video_api:
+            self.fail(403, "compression_disabled", "当前启动方式关闭了视频压缩，本机请用 start.command。")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            self.fail(400, "empty_video", "没有收到原始视频")
+            return
+        if length > MAX_VIDEO_BODY:
+            self.fail(413, "video_too_large", "原始视频超过 200MB，无法在本机压缩")
+            return
+
+        avconvert = shutil.which("avconvert")
+        ffmpeg = shutil.which("ffmpeg")
+        if not avconvert and not ffmpeg:
+            self.fail(501, "compression_unavailable", "这台电脑没有可用的视频编码器，请使用“原版下载”。")
+            return
+
+        raw = self.rfile.read(length)
+        if len(raw) != length:
+            self.fail(400, "incomplete_video", "原始视频没有传完整，请再试一次")
+            return
+        name = (query.get("name") or ["1moji-ai-video-compressed.mp4"])[0]
+        name = re.sub(r"[^\w\u4e00-\u9fa5.-]+", "-", name)[:80] or "1moji-ai-video-compressed.mp4"
+        if not name.lower().endswith(".mp4"):
+            name += ".mp4"
+
+        try:
+            with tempfile.TemporaryDirectory(prefix="1moji-video-") as folder:
+                source = os.path.join(folder, "original.mp4")
+                output = os.path.join(folder, "compressed.mp4")
+                with open(source, "wb") as fh:
+                    fh.write(raw)
+                if avconvert:
+                    command = [
+                        avconvert,
+                        "--source", source,
+                        "--preset", "PresetMediumQuality",
+                        "--output", output,
+                        "--replace",
+                    ]
+                else:
+                    command = [
+                        ffmpeg,
+                        "-hide_banner", "-loglevel", "error", "-y",
+                        "-i", source,
+                        "-vf", "scale='min(640,iw)':-2",
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "28",
+                        "-c:a", "aac", "-b:a", "96k",
+                        "-movflags", "+faststart",
+                        output,
+                    ]
+                try:
+                    result = subprocess.run(
+                        command,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        timeout=180,
+                        check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    self.fail(504, "compression_timeout", "压缩超过 3 分钟，请改用“原版下载”。")
+                    return
+                if result.returncode != 0 or not os.path.exists(output) or os.path.getsize(output) == 0:
+                    detail = (result.stderr or result.stdout or b"").decode("utf-8", "replace")[-240:]
+                    self.fail(500, "compression_failed", "视频压缩失败，请改用“原版下载”。%s" % detail)
+                    return
+                with open(output, "rb") as fh:
+                    compressed = fh.read()
+        except OSError as exc:
+            self.fail(500, "compression_io_error", "压缩时读写文件失败：%s" % exc)
+            return
+
+        ascii_name = name.encode("ascii", "ignore").decode("ascii").strip("-._ ") or "1moji-ai-video-compressed.mp4"
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Length", str(len(compressed)))
+        self.send_header("X-Original-Size", str(len(raw)))
+        self.send_header("X-Compressed-Size", str(len(compressed)))
+        self.send_header(
+            "Content-Disposition",
+            'attachment; filename="%s"; filename*=UTF-8\'\'%s' % (ascii_name, urllib.parse.quote(name)),
+        )
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(compressed)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def serve_video_file(self, task_id, query):
         srv = self.server
