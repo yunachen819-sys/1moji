@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130-12">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-26">
 </head>
 <body data-page="home">
   <a class="skip-link" href="#library">跳到作品集</a>
@@ -28,6 +28,14 @@
       <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
 
       <nav class="nav" aria-label="主导航">
+        <a class="nav-item is-current" href="index.html" aria-current="page">
+          <span class="nav-icon tint-pink" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          </span>
+          <span class="nav-text"><b>首页</b><small>作品集与灵感</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
         <a class="nav-item" href="studio.html">
           <span class="nav-icon tint-yellow" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
@@ -44,20 +52,13 @@
           <span class="nav-arrow" aria-hidden="true">→</span>
         </a>
 
-        <div class="nav-group is-current">
-          <a class="nav-main" href="index.html" aria-current="page">
-            <span class="nav-icon tint-pink" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
-            </span>
-            <span class="nav-text"><b>作品集</b><small>历史与生成保存</small></span>
-            <span class="nav-count" aria-hidden="true">24</span>
-          </a>
-          <div class="subnav" aria-label="作品集分类">
-            <button type="button" class="is-active" data-tab="works">全部作品</button>
-            <button type="button" data-tab="history">浏览历史</button>
-            <button type="button" data-tab="saved">生成保存</button>
-          </div>
-        </div>
+        <a class="nav-item" href="creations.html">
+          <span class="nav-icon tint-mint" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+          </span>
+          <span class="nav-text"><b>我的创作</b><small>生成保存与浏览历史</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
       </nav>
 
       <div class="sidebar-note">
@@ -124,37 +125,22 @@
         </div>
 
         <div class="hero-visual">
-          <p class="hand-note">点一点，<br>会动哦</p>
+          <p class="hand-note">三个小家伙，<br>滑着看</p>
 
-          <div class="showreel">
-            <span class="tape" aria-hidden="true"></span>
-            <div class="reel-head">
-              <span class="live">NOW SHOWING · 作品放映室</span>
-              <span id="reelIndex">REEL 01 / 08</span>
-            </div>
-            <div class="reel-frame">
-              <video id="reelVideo" muted autoplay playsinline preload="auto" poster="assets/img/stickers/maodan/smug.png" aria-label="小毛蛋表情短片">
-                你的浏览器不支持视频播放。
-              </video>
-              <div class="reel-caption">
-                <span id="reelTitle">小毛蛋 · 就这？</span>
-                <span class="tag" id="reelTag">#无语</span>
-              </div>
-            </div>
-            <div class="reel-controls">
-              <button class="reel-play" id="reelToggle" type="button" aria-label="暂停短片">
+          <div class="reel-stack-wrap">
+            <div class="reel-stack" id="reelStack" aria-label="小毛蛋、马咩猪、土豆地雷的循环放映，左右滑动切换表情包" title="左右滑动切换表情包"></div>
+            <div class="reel-controls reel-stack-controls">
+              <button class="reel-play" id="reelToggle" type="button" aria-label="暂停循环">
                 <svg id="reelToggleIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
               </button>
               <div class="reel-dots" id="reelDots" role="tablist" aria-label="选择短片"></div>
+              <span class="reel-now" id="reelIndex">NOW SHOWING · 01 / 03</span>
               <button class="reel-sound" id="reelSound" type="button" aria-label="打开声音">
                 <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4Z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>
               </button>
             </div>
+            <p class="reel-swipe-hint" aria-hidden="true">← 左右滑动切换表情包 →</p>
           </div>
-
-          <button class="hero-sticker" id="heroSticker" type="button" aria-label="播放或暂停短片">
-            <img src="assets/img/stickers/maodan/happy.png" alt="小毛蛋开心贴纸">
-          </button>
 
           <span class="hero-doodle-star hero-doodle-star--one" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/></svg>
@@ -184,11 +170,10 @@
             <p class="section-kicker">SELECTED WORKS · 作品集</p>
             <h2 id="libraryTitle">作品集 <span class="count-badge" id="libraryCount">03 套 · 24 枚</span></h2>
           </div>
-          <div class="tabs" role="tablist" aria-label="作品集视图">
-            <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="works">全部作品</button>
-            <button class="tab" type="button" role="tab" aria-selected="false" data-tab="history">浏览历史</button>
-            <button class="tab" type="button" role="tab" aria-selected="false" data-tab="saved">生成保存 <span class="tab-count" id="savedTabCount" hidden>0</span></button>
-          </div>
+          <a class="library-side-link" href="creations.html">
+            我的创作
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          </a>
         </div>
 
         <div class="library-tools" id="worksTools">
@@ -202,11 +187,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
             <input id="searchInput" type="search" placeholder="搜名字、标签或心情…" autocomplete="off" aria-label="搜索作品">
           </div>
-        </div>
-
-        <div class="record-tools" id="recordTools" hidden>
-          <span id="recordHint"></span>
-          <button class="text-btn" type="button" id="clearRecord">清空记录</button>
         </div>
 
         <div class="works-grid" id="worksGrid" role="tabpanel" aria-live="polite"></div>
@@ -285,7 +265,7 @@
               </span>
             </div>
             <h3>配置整套表情</h3>
-            <p>起名、选表情、存进作品集，一套直接带走。</p>
+            <p>起名、选表情、存进我的创作，一套直接带走。</p>
             <span class="step-tag">READY</span>
           </li>
         </ol>
@@ -304,10 +284,10 @@
             <span class="footer-tagline">让每一个有趣的灵魂，都拥有自己的表情包。</span>
           </div>
           <div class="footer-links">
-            <a href="#library">作品集</a>
+            <a href="index.html">首页</a>
             <a href="studio.html">表情包生成</a>
             <a href="toolbox.html">工具箱</a>
-            <a href="index.html#saved">生成保存</a>
+            <a href="creations.html">我的创作</a>
             <span>© 2026 江梦晨 × 陈羽萱</span>
           </div>
         </div>
@@ -356,6 +336,7 @@
 
   <script src="assets/js/data.js" defer></script>
   <script src="assets/js/common.js" defer></script>
-  <script src="assets/js/app.js" defer></script>
+  <script src="assets/js/app.js?v=20261130-22" defer></script>
+  <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

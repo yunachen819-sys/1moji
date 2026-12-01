@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130-12">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-26">
 </head>
 <body data-page="studio">
   <a class="skip-link" href="#step-theme">跳到表情包生成</a>
@@ -28,6 +28,14 @@
       <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
 
       <nav class="nav" aria-label="主导航">
+        <a class="nav-item" href="index.html">
+          <span class="nav-icon tint-pink" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          </span>
+          <span class="nav-text"><b>首页</b><small>作品集与灵感</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
         <a class="nav-item is-current" href="studio.html" aria-current="page">
           <span class="nav-icon tint-yellow" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
@@ -44,20 +52,13 @@
           <span class="nav-arrow" aria-hidden="true">→</span>
         </a>
 
-        <div class="nav-group">
-          <a class="nav-main" href="index.html">
-            <span class="nav-icon tint-pink" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
-            </span>
-            <span class="nav-text"><b>作品集</b><small>历史与生成保存</small></span>
-            <span class="nav-count" aria-hidden="true">24</span>
-          </a>
-          <div class="subnav" aria-label="作品集分类">
-            <a href="index.html#library">全部作品</a>
-            <a href="index.html#history">浏览历史</a>
-            <a href="index.html#saved">生成保存</a>
-          </div>
-        </div>
+        <a class="nav-item" href="creations.html">
+          <span class="nav-icon tint-mint" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+          </span>
+          <span class="nav-text"><b>我的创作</b><small>生成保存与浏览历史</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
       </nav>
 
       <div class="sidebar-note">
@@ -89,7 +90,7 @@
         <div class="topbar-right">
           <a class="studio-back" href="index.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
-            回到作品集
+            回到首页
           </a>
         </div>
       </header>
@@ -232,7 +233,7 @@
               <div class="step-title">
                 <p class="step-kicker">STEP 04 / IP 形象</p>
                 <h2 id="ipTitle">生成 IP 形象</h2>
-                <p class="step-sub">选择类型，再补充描述，生成这一系列的主角</p>
+                <p class="step-sub">选类型或写下描述，AI 先给你 3 个全新形象方案，满意了再往下做</p>
               </div>
               <span class="step-state" id="ipState">待生成</span>
             </header>
@@ -253,21 +254,46 @@
                 <div class="custom-desc ip-desc">
                   <div class="field-head"><span class="scribble-mark" aria-hidden="true">✎</span> 自定义描述 <small>可选</small></div>
                   <div class="textarea-wrap">
-                    <textarea id="customDesc" maxlength="60" placeholder="描述你想要的形象，如：戴着风火轮的鸡蛋、每天想下班的小猫…"></textarea>
+                    <textarea id="customDesc" maxlength="120" placeholder="描述你想要的形象，如：骑着风火轮的狗、戴墨镜的番茄、每天想下班的小猫…"></textarea>
                     <div class="textarea-foot">
                       <button class="mini-btn" id="randomDesc" type="button">✷ 随机生成描述</button>
-                      <span id="descCount">0 / 60</span>
+                      <span id="descCount">0 / 120</span>
                     </div>
                   </div>
                 </div>
 
                 <div class="ip-cta-row">
-                  <p class="ip-hint" id="ipHint">先完成主题、风格和性格</p>
+                  <p class="ip-hint" id="ipHint">选一个类型，或者直接写下你想要的形象</p>
                   <button class="ip-generate-btn" id="generateIpBtn" type="button" disabled>
                     <span class="gen-spark" aria-hidden="true">✷</span>
-                    生成我的 IP 形象
+                    生成 3 个 IP 形象
                     <span class="gen-spark gen-spark--small" aria-hidden="true">✦</span>
                   </button>
+                </div>
+
+                <div class="ai-ip-candidates" id="ipAiCandidates" hidden>
+                  <div class="ai-ip-candidates-head">
+                    <div>
+                      <p class="step-kicker">AI · 形象提案</p>
+                      <h3>挑一个你喜欢的</h3>
+                      <p>3 个方案都按你的描述重新生成，不复用现有表情包角色。</p>
+                    </div>
+                    <span class="ai-ip-state" id="ipCandidateState">待选择</span>
+                  </div>
+                  <div class="ai-ip-grid" id="ipCandidateGrid" role="listbox" aria-label="AI 生成的 IP 形象方案"></div>
+                  <div class="ai-ip-actions">
+                    <button class="btn btn--ink" id="confirmIpCandidate" type="button" disabled>就用这个形象</button>
+                    <button class="btn btn--paper" id="optimizeIpCandidate" type="button" disabled>继续优化</button>
+                    <button class="btn btn--paper" id="regenerateIpCandidates" type="button">换 3 个</button>
+                  </div>
+                  <form class="ai-ip-optimize" id="ipOptimizeForm" hidden>
+                    <label for="ipOptimizePrompt">想怎么优化？</label>
+                    <textarea id="ipOptimizePrompt" maxlength="180" placeholder="例如：耳朵再大一点、加一顶小帽子、表情更凶一点…"></textarea>
+                    <div>
+                      <button class="btn btn--yellow" type="submit">生成优化方案</button>
+                      <button class="btn btn--paper" id="ipOptimizeCancel" type="button">取消</button>
+                    </div>
+                  </form>
                 </div>
 
                 <div class="ip-result" id="ipResult" hidden>
@@ -286,6 +312,10 @@
                       <span class="ip-name-stamp">ORIGINAL</span>
                     </div>
                     <p class="ip-tagline" id="ipTagline">看起来很好捏，实际上也确实很好捏。</p>
+                    <label class="ai-ip-name-field">
+                      <span>给它起个名字</span>
+                      <input id="aiIpName" maxlength="12" placeholder="例如：小风火">
+                    </label>
                     <p class="ip-quote" id="ipCustomQuote" hidden></p>
                     <div class="ip-tags" id="ipTags"></div>
                     <div class="ip-palette-row">
@@ -296,7 +326,7 @@
                       <button class="btn btn--paper" id="regenerateIpBtn" type="button">换一个形象</button>
                       <button class="btn btn--paper" id="renameIpBtn" type="button">换个名字</button>
                     </div>
-                    <p class="ip-demo-note">演示版：形象由内置原创原型按你的选择组合生成，接入模型后可生成全新画面。</p>
+                    <p class="ip-demo-note">这个形象由 AI 按你的描述重新生成，已成为本次表情包的主角。</p>
                   </div>
                 </div>
 
@@ -311,7 +341,7 @@
               </div>
 
               <div class="step-foot" id="ipNext" hidden>
-                <p class="step-hint">形象已经生成，下一步决定它是静的还是会动。</p>
+                <p class="step-hint">IP 已确定，下一步选择做静态还是动态表情包。</p>
                 <div class="step-foot-right">
                   <button class="step-next" type="button" data-next="mode">
                     下一步：选择形式
@@ -383,14 +413,121 @@
             <header class="maker-step-head">
               <span class="step-number" aria-hidden="true">6</span>
               <div class="step-title">
-                <p class="step-kicker">STEP 06 / 配置表情包</p>
-                <h2 id="packTitle">配置表情包</h2>
-                <p class="step-sub">填写文案、数量和尺寸，生成结果只在本页预览</p>
+                <p class="step-kicker">STEP 06 / 配置表情包组合</p>
+                <h2 id="packTitle">配置表情包组合</h2>
+                <p class="step-sub">每个组合 = 1 表情 + 1 动作 + 0~1 文案，组合起来一键生成</p>
               </div>
               <span class="step-state" id="packState">先选类型</span>
             </header>
             <div class="step-body">
-              <div class="pack-layout">
+              <div class="combo-builder" id="comboBuilder">
+                <section class="combo-panel combo-panel--emotion">
+                  <header class="combo-panel-head">
+                    <span class="combo-panel-icon" aria-hidden="true">☺</span>
+                    <div>
+                      <h3>表情选择 <em>必选 1 个</em></h3>
+                      <p>点选或自定义你的表情关键词</p>
+                    </div>
+                  </header>
+                  <div class="combo-chips" id="comboEmotionChips"></div>
+                  <button class="combo-add" type="button" data-combo-add="emotion" aria-label="自定义表情">
+                    <span>+</span><b>添加</b>
+                  </button>
+                  <form class="combo-custom" data-combo-custom="emotion" hidden>
+                    <input maxlength="8" placeholder="自定义表情…" aria-label="自定义表情">
+                    <button type="submit">确定</button>
+                    <button type="button" data-combo-cancel>取消</button>
+                  </form>
+                </section>
+
+                <section class="combo-panel combo-panel--action">
+                  <header class="combo-panel-head">
+                    <span class="combo-panel-icon" aria-hidden="true">✦</span>
+                    <div>
+                      <h3>动作选择 <em>必选 1 个</em></h3>
+                      <p>为表情搭配专属动作姿势</p>
+                    </div>
+                  </header>
+                  <div class="combo-chips" id="comboActionChips"></div>
+                  <button class="combo-add" type="button" data-combo-add="action" aria-label="自定义动作">
+                    <span>+</span><b>添加</b>
+                  </button>
+                  <form class="combo-custom" data-combo-custom="action" hidden>
+                    <input maxlength="8" placeholder="自定义动作…" aria-label="自定义动作">
+                    <button type="submit">确定</button>
+                    <button type="button" data-combo-cancel>取消</button>
+                  </form>
+                </section>
+
+                <section class="combo-panel combo-panel--caption">
+                  <header class="combo-panel-head">
+                    <span class="combo-panel-icon" aria-hidden="true">✎</span>
+                    <div>
+                      <h3>文案选择 <em class="is-optional">可选 0~1 个</em></h3>
+                      <p>添加气泡或标题文字（可选）</p>
+                    </div>
+                  </header>
+                  <div class="combo-chips" id="comboCaptionChips"></div>
+                  <button class="combo-add" type="button" data-combo-add="caption" aria-label="自定义文案">
+                    <span>+</span><b>添加</b>
+                  </button>
+                  <form class="combo-custom" data-combo-custom="caption" hidden>
+                    <input maxlength="12" placeholder="自定义文案…" aria-label="自定义文案">
+                    <button type="submit">确定</button>
+                    <button type="button" data-combo-cancel>取消</button>
+                  </form>
+                </section>
+              </div>
+
+              <div class="combo-selection-bar">
+                <span class="combo-selection-kicker">✷ 当前选择</span>
+                <span class="combo-slot combo-slot--emotion" id="comboEmotionSlot">表情 · 必选未选</span>
+                <span class="combo-plus" aria-hidden="true">+</span>
+                <span class="combo-slot combo-slot--action" id="comboActionSlot">动作 · 必选未选</span>
+                <span class="combo-plus" aria-hidden="true">+</span>
+                <span class="combo-slot combo-slot--caption" id="comboCaptionSlot">文案 · 不选也行</span>
+                <button class="combo-add-combo" id="addComboBtn" type="button" disabled>
+                  <span aria-hidden="true">＋</span> 添加为组合
+                </button>
+              </div>
+
+              <div class="combo-selected">
+                <div class="combo-selected-head">
+                  <h3>已选组合预览 <span id="comboCount">尚未添加</span></h3>
+                  <p>每个组合会生成一枚表情</p>
+                </div>
+                <div class="combo-list" id="comboList"></div>
+                <p class="combo-empty" id="comboEmpty">还没有添加组合，先选一个表情和动作吧。</p>
+              </div>
+
+              <div class="combo-settings">
+                <label>
+                  <span>表情包名称</span>
+                  <input id="comboPackName" maxlength="14" placeholder="给这套表情起个名字">
+                </label>
+                <label>
+                  <span>输出尺寸</span>
+                  <select id="comboOutputSize">
+                    <option value="240">240 × 240 · 微信</option>
+                    <option value="512">512 × 512</option>
+                    <option value="1024">1024 × 1024</option>
+                  </select>
+                </label>
+                <span class="combo-settings-note">每个组合生成 1 枚 · 最多 12 组</span>
+              </div>
+
+              <div class="combo-foot">
+                <button class="combo-prev" id="comboPrev" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
+                  上一步
+                </button>
+                <button class="combo-next" id="comboNext" type="button" disabled>
+                  下一步
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                </button>
+              </div>
+
+              <div class="pack-layout" hidden>
                 <div class="pack-form">
                   <label class="pack-name-field">
                     <span>表情包名称</span>
@@ -455,6 +592,157 @@
                 </div>
               </div>
 
+              <!-- AI 生图 · TokenHub / Seedream Image v5.0 Pro -->
+              <div class="ai-video ai-image" id="aiImagePanel" hidden>
+                <div class="ai-video-head">
+                  <div>
+                    <p class="step-kicker">AI · 生图</p>
+                    <h3>给 <span id="aiImageName">这个 IP</span> 画一张新图</h3>
+                    <p class="ai-video-sub">
+                      Seedream Image v5.0 Pro 文生图 / 参考生图，可以输出透明 PNG，直接当贴纸用。
+                    </p>
+                  </div>
+                  <span class="result-meta" id="aiImageState">待生成</span>
+                </div>
+                <div class="ai-video-body">
+                  <div class="ai-video-form">
+                    <label class="ai-video-field">
+                      <span>画面描述 <small>留空会用当前 IP、主题和风格自动写一句</small></span>
+                      <textarea
+                        id="aiImagePrompt"
+                        rows="4"
+                        maxlength="600"
+                        placeholder="参考图里的角色，换成双手叉腰、得意大笑的姿势，手账贴纸质感，2D 扁平插画，透明背景"
+                      ></textarea>
+                    </label>
+                    <div class="pack-selects ai-video-selects">
+                      <label>
+                        <span>清晰度</span>
+                        <select id="aiImageSize">
+                          <option value="1K">1K · 最省</option>
+                          <option value="1.5K">1.5K</option>
+                          <option value="2K">2K · 最清晰</option>
+                        </select>
+                      </label>
+                      <label>
+                        <span>背景</span>
+                        <select id="aiImageBackground">
+                          <option value="transparent">透明 · PNG 贴纸</option>
+                          <option value="opaque">不透明 · 场景图</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label class="ai-check">
+                      <input type="checkbox" id="aiImageUseReference" checked />
+                      <span>带上当前 IP 当参考图，保持角色一致</span>
+                    </label>
+                    <div class="ai-video-actions">
+                      <button class="ip-generate-btn ai-video-btn" id="generateImageBtn" type="button">
+                        <span class="gen-spark" aria-hidden="true">✷</span>
+                        生成图片
+                      </button>
+                      <button class="btn btn--paper" id="resetImagePromptBtn" type="button">重置描述</button>
+                    </div>
+                    <p class="ai-video-hint" id="aiImageHint">
+                      生成会消耗 TokenHub 额度，通常 30–120 秒；透明背景只支持 PNG，参考图会随请求上传。
+                    </p>
+                  </div>
+                  <div class="ai-video-stage">
+                    <div class="ai-video-frame" id="aiImageFrame">
+                      <img id="aiImagePreview" alt="AI 生图预览" />
+                      <span class="ai-video-tag" id="aiImageTag">当前 IP</span>
+                    </div>
+                    <div class="ai-video-progress" id="aiImageProgress" hidden>
+                      <div class="ai-video-bar"><span id="aiImageBar"></span></div>
+                      <p id="aiImageStatus">正在生成…</p>
+                    </div>
+                    <div class="ai-video-meta" id="aiImageMeta" hidden>
+                      <span id="aiImageMetaText"></span>
+                      <div class="ai-video-buttons">
+                        <button class="btn btn--ink" id="downloadImageBtn" type="button">下载图片</button>
+                        <button class="btn btn--yellow" id="useImageAsFrameBtn" type="button">
+                          拿去当短片首帧
+                        </button>
+                        <button class="btn btn--paper" id="clearVideoFrameBtn" type="button" hidden>
+                          恢复 IP 首帧
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- AI 短片 · TokenHub / MiniMax Video H3 Lite -->
+              <div class="ai-video" id="aiVideoPanel" hidden>
+                <div class="ai-video-head">
+                  <div>
+                    <p class="step-kicker">AI · 短片</p>
+                    <h3>让 <span id="aiVideoName">这个 IP</span> 动起来</h3>
+                    <p class="ai-video-sub">
+                      用当前 IP 形象当首帧，交给 MiniMax Video H3 Lite 生成 MP4 短片，通常 1–3 分钟。
+                    </p>
+                  </div>
+                  <span class="result-meta" id="aiVideoState">待生成</span>
+                </div>
+                <div class="ai-video-body">
+                  <div class="ai-video-form">
+                    <label class="ai-video-field">
+                      <span>镜头描述 <small>留空会用主题、风格和性格自动写一句</small></span>
+                      <textarea
+                        id="aiVideoPrompt"
+                        rows="4"
+                        maxlength="7000"
+                        placeholder="它在桌面上挥手打招呼，镜头固定，动作自然，循环感"
+                      ></textarea>
+                    </label>
+                    <div class="pack-selects ai-video-selects">
+                      <label>
+                        <span>时长</span>
+                        <select id="aiVideoDuration">
+                          <option value="4">4 秒 · 最省</option>
+                          <option value="6">6 秒</option>
+                          <option value="8">8 秒</option>
+                          <option value="10">10 秒</option>
+                          <option value="15">15 秒</option>
+                        </select>
+                      </label>
+                      <label>
+                        <span>清晰度</span>
+                        <select id="aiVideoResolution">
+                          <option value="480P">480P · 最省</option>
+                          <option value="768P">768P · 更清晰</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="ai-video-actions">
+                      <button class="ip-generate-btn ai-video-btn" id="generateVideoBtn" type="button">
+                        <span class="gen-spark" aria-hidden="true">✷</span>
+                        生成 AI 短片
+                      </button>
+                      <button class="btn btn--paper" id="resetVideoPromptBtn" type="button">重置描述</button>
+                    </div>
+                    <p class="ai-video-hint" id="aiVideoHint">
+                      生成会消耗 TokenHub 额度，480P / 4 秒最省；首帧取当前 IP 形象，画幅跟随首帧。
+                    </p>
+                  </div>
+                  <div class="ai-video-stage">
+                    <div class="ai-video-frame" id="aiVideoFrame">
+                      <img id="aiVideoPoster" alt="AI 短片首帧预览">
+                      <video id="aiVideoPlayer" controls playsinline preload="metadata" hidden></video>
+                      <span class="ai-video-tag" id="aiVideoTag">首帧</span>
+                    </div>
+                    <div class="ai-video-progress" id="aiVideoProgress" hidden>
+                      <div class="ai-video-bar"><span id="aiVideoBar"></span></div>
+                      <p id="aiVideoStatus">正在提交任务…</p>
+                    </div>
+                    <div class="ai-video-meta" id="aiVideoMeta" hidden>
+                      <span id="aiVideoMetaText"></span>
+                      <button class="btn btn--ink" id="downloadVideoBtn" type="button">下载 MP4</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div class="pack-result" id="packResult" hidden>
                 <div class="result-head">
                   <div>
@@ -472,7 +760,7 @@
                   </button>
                   <button class="btn btn--yellow" id="savePackBtn" type="button">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4V4Z"/></svg>
-                    <span id="savePackLabel">存进作品集</span>
+                    <span id="savePackLabel">存进我的创作</span>
                   </button>
                   <button class="btn btn--paper" id="regeneratePackBtn" type="button">重新生成</button>
                 </div>
@@ -490,16 +778,16 @@
               <span class="footer-tagline">先造一个 IP，再做一套表情。</span>
             </div>
             <div class="footer-links">
-              <a href="index.html">作品集</a>
-              <a href="index.html#history">浏览历史</a>
-              <a href="index.html#saved">生成保存</a>
+              <a href="index.html">首页</a>
+              <a href="creations.html">我的创作</a>
+              <a href="creations.html#history">浏览历史</a>
               <a href="toolbox.html">工具箱</a>
               <span>© 2026 江梦晨 × 陈羽萱</span>
             </div>
           </div>
           <div class="footer-bottom">
-            <p>原创作品 · 请勿商用 · 所有图片处理均在浏览器本地完成</p>
-            <p class="footer-demo">演示版说明：IP 形象为内置原创原型组合演示，未接入外部生成模型；动态导出格式为 WebM。</p>
+            <p>原创作品 · 请勿商用 · 表情包图片处理均在浏览器本地完成</p>
+            <p class="footer-demo">演示版说明：IP 形象为内置原创原型组合演示；WebM 动态为浏览器本地录制，「AI 生图 / AI 短片」会把提示词、参考图和首帧发给腾讯云 TokenHub。</p>
           </div>
         </footer>
       </div>
@@ -508,6 +796,7 @@
 
   <script src="assets/js/data.js" defer></script>
   <script src="assets/js/common.js" defer></script>
-  <script src="assets/js/studio.js?v=20261130-11" defer></script>
+  <script src="assets/js/studio.js?v=20261130-34" defer></script>
+  <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

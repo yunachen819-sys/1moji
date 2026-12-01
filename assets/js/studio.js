@@ -297,6 +297,86 @@
     potato: ['炸炸', '薯仔', '土土', '爆爆', '小地雷', '焦糖豆', '土豆泥'],
   };
 
+  const ENTITY_DESC_IDEAS = {
+    person: [
+      '一个戴圆框眼镜、穿米色针织开衫的短发上班族，抱着马克杯，表情困倦但可爱',
+      '一个扎双马尾、穿背带裤、背着画板的元气女孩',
+      '一个穿深色风衣、戴耳机、爱在便利店买夜宵的男生',
+      '一个穿围裙、戴厨师帽、脸上沾了面粉的甜品师',
+      '一个穿校服、抱着厚厚练习册、眼神放空的高中生',
+      '一个戴毛线帽、穿宽松卫衣、在公园遛狗的插画师',
+      '一个穿西装、夹着文件夹、午休偷偷打瞌睡的上班族',
+      '一个扎低马尾、穿白大褂、拿着咖啡的年轻研究员',
+      '一个穿汉服、撑纸伞、喜欢在雨天散步的女孩',
+      '一个戴棒球帽、穿运动服、踩着滑板的少年',
+      '一个穿睡袍、抱枕头、头发乱糟糟的居家女孩',
+      '一个戴画家帽、围围裙、手上有颜料的美术老师',
+    ],
+    animal: [
+      '一只圆脸短腿的柴犬，戴红色小围巾，嘴里叼着网球',
+      '一只炸毛的橘猫，抱着毛线团，尾巴翘得高高的',
+      '一只圆滚滚的企鹅，戴蓝色针织帽，踩着冰面',
+      '一只背着书包的小水獭，手里拿着小鱼干',
+      '一只耳朵很长的小白兔，穿背带裤，抱着一根胡萝卜',
+      '一只戴飞行员护目镜的柯基，踩着小滑板',
+    ],
+    plant: [
+      '一棵圆叶薄荷，叶片上挂着露珠，顶着小小的花盆',
+      '一朵戴草帽的向日葵，花盘圆圆的，手里拿着小水壶',
+      '一株刚发芽的仙人掌，戴粉色蝴蝶结，表情害羞',
+      '一棵会走路的蘑菇，伞盖上有白色圆点，穿小雨靴',
+    ],
+    food: [
+      '一块穿背带裤的吐司，顶着一颗煎蛋，手里拿果酱',
+      '一颗圆滚滚的草莓，戴叶子小帽，脸颊红红的',
+      '一个端着奶茶的包子，头顶冒热气，满足地眯眼',
+      '一根戴墨镜的薯条，穿运动鞋，摆出酷酷的姿势',
+    ],
+    object: [
+      '一个拟人化的旧相机，圆角机身，挂着镜头盖，戴围巾',
+      '一个穿毛衣的搪瓷杯，杯口冒热气，短手短脚',
+      '一个戴睡帽的小台灯，灯罩圆圆的，表情困倦',
+      '一个背着小包的钥匙串，钥匙变成短手短脚',
+    ],
+  };
+
+  const THEME_PERSON_ROLES = {
+    universal: '一个穿米色针织开衫、抱着马克杯的年轻人',
+    hot: '一个戴耳机、低头刷手机的年轻人',
+    festival: '一个穿红色毛衣、提着纸灯笼的年轻人',
+    study: '一个背书包、抱着练习册的高中生',
+    work: '一个穿衬衫、抱着文件夹的上班族',
+    couple: '一个穿情侣毛衣、拿两杯奶茶的年轻人',
+    graduation: '一个穿学士服、抱着毕业证书的毕业生',
+    moments: '一个拿相机、在街边拍照的年轻人',
+    redpacket: '一个穿新中式拜年服、拿着红包的年轻人',
+    gaming: '一个穿连帽卫衣、拿着游戏手柄的玩家',
+    fitness: '一个穿运动服、脖子上搭着毛巾的健身者',
+    roast: '一个抱着手臂、撇着嘴的年轻人',
+    group: '一个举着手机、正在发群消息的年轻人',
+    solar: '一个穿薄外套、在树下散步的年轻人',
+    invite: '一个穿小礼服、拿着电影票的年轻人',
+    motivate: '一个穿运动外套、握拳打气的年轻人',
+  };
+
+  const PERSON_DETAILS = [
+    '短发、戴圆框眼镜、脸颊有点婴儿肥',
+    '扎低马尾、戴细框眼镜、眼下有淡淡黑眼圈',
+    '微卷短发、戴银色小耳环、笑起来有小虎牙',
+    '齐肩发、穿宽松针织衫、表情有点困',
+    '头发扎成丸子头、别着黄色发夹、脸颊红红的',
+    '戴毛线帽、背帆布包、手插在口袋里',
+    '戴棒球帽、穿运动外套、站姿很有精神',
+  ];
+
+  const ENTITY_LOCKS = {
+    person: '【类型锁定：人物】角色必须是一个人类人物，有清楚的头部、五官、躯干、手臂和腿，可以穿衣服、有发型；不能生成狗、猫、动物、兽人、动物拟人、宠物、植物、食物或物品作为角色本体。',
+    animal: '【类型锁定：动物】角色必须是一只动物，有清楚的动物头部、耳朵、四肢或尾巴；不能生成人类、人物、兽人、植物、食物或物品作为角色本体。',
+    plant: '【类型锁定：植物】角色必须是一株植物，有叶片、茎、花瓣或嫩芽；不能生成人类、动物、食物或物品作为角色本体。',
+    food: '【类型锁定：食物】角色必须是一个食物本体，有清楚的食材形状和拟人表情；不能生成人类、动物、植物或物品作为角色本体。',
+    object: '【类型锁定：物品】角色必须是一个物品本体，有清楚的物品轮廓和拟人表情；不能生成人类、动物、植物或食物作为角色本体。',
+  };
+
   const DESC_IDEAS = [
     '一只每天想下班的圆脸小猫',
     '一颗被生活炸过、但依然很香的土豆',
@@ -345,6 +425,16 @@
     ipResult: $('#ipResult'),
     ipStage: $('#ipStage'),
     ipImage: $('#ipImage'),
+    ipAiCandidates: $('#ipAiCandidates'),
+    ipCandidateGrid: $('#ipCandidateGrid'),
+    ipCandidateState: $('#ipCandidateState'),
+    confirmIpCandidate: $('#confirmIpCandidate'),
+    optimizeIpCandidate: $('#optimizeIpCandidate'),
+    regenerateIpCandidates: $('#regenerateIpCandidates'),
+    ipOptimizeForm: $('#ipOptimizeForm'),
+    ipOptimizePrompt: $('#ipOptimizePrompt'),
+    ipOptimizeCancel: $('#ipOptimizeCancel'),
+    aiIpName: $('#aiIpName'),
     ipBadge: $('#ipBadge'),
     ipName: $('#ipName'),
     ipTagline: $('#ipTagline'),
@@ -381,12 +471,67 @@
     packLoading: $('#packLoading'),
     packLoadingText: $('#packLoadingText'),
     packState: $('#packState'),
+    comboBuilder: $('#comboBuilder'),
+    comboEmotionChips: $('#comboEmotionChips'),
+    comboActionChips: $('#comboActionChips'),
+    comboCaptionChips: $('#comboCaptionChips'),
+    comboEmotionSlot: $('#comboEmotionSlot'),
+    comboActionSlot: $('#comboActionSlot'),
+    comboCaptionSlot: $('#comboCaptionSlot'),
+    addComboBtn: $('#addComboBtn'),
+    comboList: $('#comboList'),
+    comboEmpty: $('#comboEmpty'),
+    comboCount: $('#comboCount'),
+    comboPackName: $('#comboPackName'),
+    comboOutputSize: $('#comboOutputSize'),
+    comboPrev: $('#comboPrev'),
+    comboNext: $('#comboNext'),
     stepTheme: $('#step-theme'),
     stepStyle: $('#step-style'),
     stepPersonality: $('#step-personality'),
     stepIp: $('#step-ip'),
     stepMode: $('#step-mode'),
     stepPack: $('#step-pack'),
+    aiVideoPanel: $('#aiVideoPanel'),
+    aiVideoName: $('#aiVideoName'),
+    aiVideoPrompt: $('#aiVideoPrompt'),
+    aiVideoDuration: $('#aiVideoDuration'),
+    aiVideoResolution: $('#aiVideoResolution'),
+    aiVideoState: $('#aiVideoState'),
+    aiVideoHint: $('#aiVideoHint'),
+    aiVideoFrame: $('#aiVideoFrame'),
+    aiVideoPoster: $('#aiVideoPoster'),
+    aiVideoPlayer: $('#aiVideoPlayer'),
+    aiVideoTag: $('#aiVideoTag'),
+    aiVideoProgress: $('#aiVideoProgress'),
+    aiVideoBar: $('#aiVideoBar'),
+    aiVideoStatus: $('#aiVideoStatus'),
+    aiVideoMeta: $('#aiVideoMeta'),
+    aiVideoMetaText: $('#aiVideoMetaText'),
+    generateVideoBtn: $('#generateVideoBtn'),
+    resetVideoPromptBtn: $('#resetVideoPromptBtn'),
+    downloadVideoBtn: $('#downloadVideoBtn'),
+    aiImagePanel: $('#aiImagePanel'),
+    aiImageName: $('#aiImageName'),
+    aiImagePrompt: $('#aiImagePrompt'),
+    aiImageSize: $('#aiImageSize'),
+    aiImageBackground: $('#aiImageBackground'),
+    aiImageUseReference: $('#aiImageUseReference'),
+    aiImageState: $('#aiImageState'),
+    aiImageHint: $('#aiImageHint'),
+    aiImageFrame: $('#aiImageFrame'),
+    aiImagePreview: $('#aiImagePreview'),
+    aiImageTag: $('#aiImageTag'),
+    aiImageProgress: $('#aiImageProgress'),
+    aiImageBar: $('#aiImageBar'),
+    aiImageStatus: $('#aiImageStatus'),
+    aiImageMeta: $('#aiImageMeta'),
+    aiImageMetaText: $('#aiImageMetaText'),
+    generateImageBtn: $('#generateImageBtn'),
+    resetImagePromptBtn: $('#resetImagePromptBtn'),
+    downloadImageBtn: $('#downloadImageBtn'),
+    useImageAsFrameBtn: $('#useImageAsFrameBtn'),
+    clearVideoFrameBtn: $('#clearVideoFrameBtn'),
   };
 
   const state = {
@@ -397,17 +542,84 @@
     personalities: new Set(),
     entity: null,
     customDesc: '',
+    descAuto: false,
     ip: null,
     mode: null,
     captions: '今天也要开心呀\n我裂开了\n摸鱼中',
     count: 3,
     outputSize: 240,
     packName: '',
+    combos: [],
+    comboEmotion: '',
+    comboAction: '',
+    comboCaption: '',
+    customComboEmotions: [],
+    customComboActions: [],
+    customComboCaptions: [],
     result: null,
     generatingIp: false,
     generatingPack: false,
     ipLoadingTimer: null,
     packLoadingTimer: null,
+  };
+
+  const ipAiState = {
+    candidates: [],
+    selected: -1,
+    busy: false,
+    token: 0,
+  };
+
+  const COMBO_OPTIONS = {
+    emotion: ['开心', '难过', '得意', '害羞', '撒娇', '无奈', '兴奋', '疲惫', '思考', '惊讶', '紧张', '崩溃', '感动', '心动', '期待'],
+    action: ['跳跃', '跳舞', '拥抱', '比心', '挥手', '鼓掌', '摊手', '转圈', '走路', '击掌', '飞吻', '点赞', '摆烂', '狂奔', '摇头'],
+    caption: ['冲冲冲', '摸鱼', '晚安', '加油', '哈哈哈', '哭', '翻白眼', '耶', '困了', '困', '666', '嘻嘻', '等等', '收到', '好的'],
+  };
+  const COMBO_MAX = 12;
+
+  /* AI 短片：所有请求都走本机 server.py，API Key 不进浏览器 */
+  const VIDEO_API = '/api/video';
+  const VIDEO_STATUS_TEXT = {
+    idle: '待生成',
+    submitting: '正在提交',
+    queued: '排队中',
+    running: '生成中',
+    done: '已完成',
+    error: '生成失败',
+  };
+  const videoState = {
+    config: null,
+    configError: '',
+    status: 'idle',
+    taskId: '',
+    url: '',
+    error: '',
+    startedAt: 0,
+    poster: '',
+    posterKey: '',
+    customFrame: '',
+    promptTouched: false,
+  };
+
+  /* AI 生图：同样走本机 server.py */
+  const IMAGE_API = '/api/image';
+  const IMAGE_STATUS_TEXT = {
+    idle: '待生成',
+    generating: '生成中',
+    done: '已完成',
+    error: '生成失败',
+  };
+  const imageState = {
+    config: null,
+    status: 'idle',
+    id: '',
+    url: '',
+    format: 'png',
+    error: '',
+    startedAt: 0,
+    timer: null,
+    token: 0,
+    promptTouched: false,
   };
 
   const imageCache = new Map();
@@ -417,7 +629,10 @@
 
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const isBusy = () => state.generatingIp || state.generatingPack;
-  const charById = (id) => DATA.characters[id] || DATA.characters.maodan;
+  const charById = (id) => {
+    if (id === 'ai' && state.ip && state.ip.aiCharacter) return state.ip.aiCharacter;
+    return DATA.characters[id] || DATA.characters.maodan;
+  };
   const topicById = (id) => TOPICS.find((item) => item.id === id) || null;
   const entityById = (id) => ENTITIES.find((item) => item.id === id) || null;
   const styleById = (id) => STYLES.find((item) => item.id === id) || null;
@@ -719,7 +934,7 @@
   function renderIp() {
     if (!state.ip) return;
     const ip = state.ip;
-    els.ipImage.src = stickerById(ip.base, ip.poseId).src;
+    els.ipImage.src = ip.aiImage || stickerById(ip.base, ip.poseId).src;
     els.ipImage.alt = `${ip.name}的 IP 形象`;
     els.ipStage.className = `ip-stage style-${ip.visual}`;
     els.ipStage.style.setProperty('--ip-a', ip.palette[0]);
@@ -727,6 +942,9 @@
     els.ipStage.style.setProperty('--ip-c', ip.palette[2]);
     els.ipBadge.textContent = ip.badge;
     els.ipName.textContent = ip.name;
+    const aiNameField = els.aiIpName && els.aiIpName.closest(".ai-ip-name-field");
+    if (aiNameField) aiNameField.hidden = ip.base !== "ai";
+    if (els.aiIpName && ip.base === "ai") els.aiIpName.value = ip.name;
     els.ipTagline.textContent = ip.tagline;
     if (ip.custom) {
       els.ipCustomQuote.textContent = `“${ip.custom}”`;
@@ -747,9 +965,15 @@
     state.mode = null;
     state.result = null;
     state.packName = '';
+    ipAiState.candidates = [];
+    ipAiState.selected = -1;
+    if (els.ipAiCandidates) els.ipAiCandidates.hidden = true;
+    if (els.ipCandidateGrid) els.ipCandidateGrid.innerHTML = '';
     els.ipResult.hidden = true;
     els.packResult.hidden = true;
     if (els.packName) els.packName.value = '';
+    resetVideoPanel();
+    resetImagePanel();
   }
 
   function invalidateIp() {
@@ -770,7 +994,7 @@
     }, 420);
   }
 
-  async function generateIp(regenerate) {
+  async function generateLocalIp(regenerate) {
     if (isBusy()) return;
     if (!readyForIp()) {
       const missing = [];
@@ -783,6 +1007,7 @@
     state.generatingIp = true;
     els.ipLoading.hidden = false;
     els.generateIpBtn.disabled = true;
+    if (els.ipAiCandidates) els.ipAiCandidates.hidden = true;
     startIpLoadingLines();
 
     await delay(regenerate ? 900 : 1100);
@@ -797,9 +1022,387 @@
     state.generatingIp = false;
     els.ipLoading.hidden = true;
     renderIp();
+    resetVideoPanel();
+    resetImagePanel();
     syncUi();
     toast(regenerate ? `换了个新形象：${ip.name}` : `${ip.name} 诞生了`);
     setTimeout(() => els.ipResult.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  }
+
+  /* ---------------- AI IP candidates ---------------- */
+
+  const AI_IP_VARIANTS = [
+    '方案 A：Q 版圆润比例，头略大、身体简洁，表情呆萌，轮廓最容易读。',
+    '方案 B：稍微修长一点，动作感更明显，细节更丰富，适合做一整套表情。',
+    '方案 C：更简约、更有辨识度，配色清爽，正面站立，像一枚干净的贴纸。',
+  ];
+
+  function defaultAiIpName() {
+    const desc = state.customDesc.trim();
+    const entity = entityById(state.entity);
+    if (desc && desc.length <= 4) return `小${desc}`;
+    if (entity && entity.name) return `小${entity.name}`;
+    return '新朋友';
+  }
+
+  function setIpDescription(idea, auto) {
+    const text = String(idea || '').slice(0, 120);
+    state.customDesc = text;
+    state.descAuto = Boolean(auto);
+    els.customDesc.value = text;
+    els.descCount.textContent = `${text.length} / 120`;
+    if (state.ip) {
+      state.ip.custom = text;
+      if (text) {
+        els.ipCustomQuote.textContent = `“${text}”`;
+        els.ipCustomQuote.hidden = false;
+      } else {
+        els.ipCustomQuote.textContent = '';
+        els.ipCustomQuote.hidden = true;
+      }
+    }
+  }
+
+  function randomDescriptionForEntity() {
+    let idea = '';
+    if (state.entity === 'person') {
+      const base = THEME_PERSON_ROLES[state.theme] || '一个穿日常便服的年轻人';
+      const detail = PERSON_DETAILS[Math.floor(Math.random() * PERSON_DETAILS.length)];
+      idea = `${base}，${detail}。`;
+    } else {
+      const pool = (state.entity && ENTITY_DESC_IDEAS[state.entity]) || DESC_IDEAS;
+      idea = pool[Math.floor(Math.random() * pool.length)];
+    }
+    idea = Array.from(idea).slice(0, 120).join('');
+    setIpDescription(idea, true);
+    return idea;
+  }
+
+  function buildAiIpPrompt(variation, refine) {
+    const entity = entityById(state.entity);
+    const desc = state.customDesc.trim();
+    const typeLock = entity ? ENTITY_LOCKS[entity.id] || '' : '';
+    const subject = entity
+      ? (desc ? `一个${entity.name}角色，设定：${desc}` : `一个${entity.name}角色`)
+      : (desc || '一个原创角色');
+    const style = primaryStyle() || { name: '手绘', en: 'HAND', palette: ['#f9e5a6', '#f5c6cf', '#c6dcf1'] };
+    const styles = selectedStyles().map((item) => item.name).join('、') || style.name;
+    const personalities = selectedPersonalities().map((item) => item.name).join('、');
+    const theme = themeName();
+    const lines = [
+      `原创表情包角色设计：${subject}。`,
+      theme ? `主题：${theme}。` : '',
+      `视觉风格：${styles}。`,
+      personalities ? `性格气质：${personalities}。` : '',
+      `2D 手绘贴纸角色，粗黑描边，扁平柔和配色，干净纯色浅奶油背景（不要渐变、阴影、纹理或装饰），角色居中，全身或大半身，轮廓清晰，适合做成微信表情包；主色参考：${(style.palette || []).join(' / ')}。`,
+      '外观必须具体化：体型和头身比、五官、耳朵/角/尾巴、毛发/皮肤/材质、服装或配饰、主色和辅色都要有明确设计，不要只画一个泛泛的动物或物体轮廓。',
+      '全新原创角色，不要复刻网站已有的小毛蛋、马咩猪、土豆地雷，不要出现文字、logo、场景或额外角色；',
+      '只生成一个角色，保持完整，不要裁切，不要画表情包排版。',
+      refine ? `在参考图基础上继续优化：${refine}。保留这个角色的身份、配色和粗黑描边，只改需要改的地方。` : '',
+      variation,
+    ];
+    return lines.filter(Boolean).join('').slice(0, 590);
+  }
+
+  function startAiIpLoadingLines() {
+    const lines = ['正在读你的描述…', '给角色画第一版草图…', '让三个方案各自长出来…', '收一收线条，准备交稿…'];
+    let index = 0;
+    els.ipLoadingText.textContent = lines[0];
+    clearInterval(state.ipLoadingTimer);
+    state.ipLoadingTimer = setInterval(() => {
+      index = (index + 1) % lines.length;
+      els.ipLoadingText.textContent = lines[index];
+    }, 700);
+  }
+
+  async function requestAiIpImage(prompt, references, transparent = false) {
+    const res = await fetch(`${IMAGE_API}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt,
+        size: '1K',
+        transparent,
+        references: references || [],
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+    return {
+      id: data.id,
+      url: `${IMAGE_API}/${data.id}/file`,
+      format: String(data.format || 'png').toLowerCase(),
+      size: data.size || '1K',
+    };
+  }
+
+  function renderAiIpCandidates() {
+    if (!els.ipAiCandidates) return;
+    const candidates = ipAiState.candidates;
+    els.ipAiCandidates.hidden = candidates.length === 0;
+    if (!candidates.length) return;
+    const letters = ['A', 'B', 'C'];
+    els.ipCandidateGrid.innerHTML = candidates
+      .map(
+        (candidate, index) => `
+        <button class="ai-ip-candidate${ipAiState.selected === index ? ' is-selected' : ''}" type="button" role="option" aria-selected="${ipAiState.selected === index}" data-ai-candidate="${index}">
+          <span class="ai-ip-candidate-art">
+            <img src="${candidate.url}" alt="AI 生成的 IP 形象方案 ${letters[index] || index + 1}" loading="lazy">
+            <span class="ai-ip-candidate-check" aria-hidden="true">✓</span>
+          </span>
+          <span class="ai-ip-candidate-foot">
+            <b>方案 ${letters[index] || index + 1}</b>
+            <span>${escapeHtml(candidate.size || '1K')} · ${escapeHtml((candidate.format || 'png').toUpperCase())}</span>
+          </span>
+        </button>`
+      )
+      .join('');
+    if (els.ipCandidateState) {
+      els.ipCandidateState.textContent = ipAiState.selected >= 0
+        ? `已选方案 ${letters[ipAiState.selected] || ipAiState.selected + 1}`
+        : `${candidates.length} 个方案 · 待选择`;
+    }
+    if (els.confirmIpCandidate) els.confirmIpCandidate.disabled = ipAiState.selected < 0;
+    if (els.optimizeIpCandidate) els.optimizeIpCandidate.disabled = ipAiState.selected < 0;
+  }
+
+  function selectAiIpCandidate(index) {
+    if (!ipAiState.candidates[index]) return;
+    ipAiState.selected = index;
+    renderAiIpCandidates();
+  }
+
+  async function generateAiIpCandidates({ reference = '', refine = '' } = {}) {
+    if (ipAiState.busy) return;
+    if (!imageState.config || !imageState.config.enabled) {
+      toast('AI 生图服务没连上，先用本地演示形象');
+      generateLocalIp(false);
+      return;
+    }
+    const entity = entityById(state.entity);
+    const desc = state.customDesc.trim();
+    if (!desc && !entity) {
+      toast('先选一个类型，或写一句你想要的形象');
+      return;
+    }
+
+    ipAiState.busy = true;
+    ipAiState.selected = -1;
+    ipAiState.candidates = [];
+    const token = ++ipAiState.token;
+    state.generatingIp = true;
+    els.ipLoading.hidden = false;
+    els.generateIpBtn.disabled = true;
+    if (els.ipAiCandidates) els.ipAiCandidates.hidden = true;
+    if (els.ipOptimizeForm) els.ipOptimizeForm.hidden = true;
+    startAiIpLoadingLines();
+    updateStepUi();
+
+    const prompts = AI_IP_VARIANTS.map((variation) => buildAiIpPrompt(variation, refine));
+    const refs = reference ? [reference] : [];
+    const results = await Promise.allSettled(prompts.map((prompt) => requestAiIpImage(prompt, refs)));
+    if (token !== ipAiState.token) return;
+
+    ipAiState.candidates = results
+      .filter((result) => result.status === 'fulfilled')
+      .map((result) => result.value);
+    ipAiState.busy = false;
+    state.generatingIp = false;
+    clearInterval(state.ipLoadingTimer);
+    els.ipLoading.hidden = true;
+    els.generateIpBtn.disabled = !readyForIp();
+
+    if (!ipAiState.candidates.length) {
+      const firstError = results.find((result) => result.status === 'rejected');
+      const message = firstError && firstError.reason && firstError.reason.message ? firstError.reason.message : '没有拿到图片';
+      toast(`AI 生图失败：${message}`);
+      updateStepUi();
+      return;
+    }
+
+    renderAiIpCandidates();
+    updateStepUi();
+    toast(`生成了 ${ipAiState.candidates.length} 个形象方案，选一个吧`);
+    if (els.ipAiCandidates) els.ipAiCandidates.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function fetchImageDataUrl(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`图片读取失败（HTTP ${res.status}）`);
+    const blob = await res.blob();
+    return blobToDataUrl(blob);
+  }
+
+  async function imageDataUrlToPngWithAlpha(dataUrl) {
+    const image = await loadImage(dataUrl);
+    const pad = 16;
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth + pad * 2;
+    canvas.height = image.naturalHeight + pad * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, pad, pad);
+    return canvas.toDataURL('image/png');
+  }
+
+  function makeAiCharacter(ip, image, style) {
+    const moods = ['开心', '难过', '生气', '害羞', '得意', '摸鱼', '懵圈', '惊讶'];
+    const palette = ip.palette && ip.palette.length ? ip.palette : ['#f9e5a6', '#f5c6cf', '#c6dcf1'];
+    return {
+      id: 'ai',
+      no: 'AI',
+      name: ip.name,
+      latin: 'AI',
+      title: `${ip.name} · AI 原创`,
+      subtitle: 'AI 原创 IP',
+      tagline: ip.tagline,
+      description: ip.custom || '按你的描述生成的原创 AI 角色。',
+      note: 'AI · 原创',
+      color: 'pink',
+      theme: palette[0],
+      cover: image,
+      avatar: image,
+      tags: ip.tags,
+      count: 8,
+      isNew: true,
+      stickers: moods.map((mood, index) => ({
+        id: `pose-${index + 1}`,
+        label: mood,
+        moods: [mood],
+        src: image,
+      })),
+      defaults: moods.reduce((out, mood) => {
+        out[mood] = mood;
+        return out;
+      }, {}),
+    };
+  }
+
+  async function confirmAiIpCandidate() {
+    if (ipAiState.selected < 0 || ipAiState.busy) return;
+    const candidate = ipAiState.candidates[ipAiState.selected];
+    if (!candidate) return;
+    if (els.confirmIpCandidate) {
+      els.confirmIpCandidate.disabled = true;
+      els.confirmIpCandidate.textContent = '正在采用…';
+    }
+    try {
+      let dataUrl = await fetchImageDataUrl(candidate.url);
+      try {
+        if (els.ipLoading) {
+          els.ipLoading.hidden = false;
+          els.ipLoadingText.textContent = '正在把角色从背景里抠出来…';
+        }
+        const cutoutPrompt = `保留参考图中的原创角色，保持脸型、五官、配色、姿势和粗黑描边不变，只把纯色背景去掉，输出边缘干净的透明 PNG 贴纸；不要重新设计角色，不要加入文字、阴影、边框或其他元素。`;
+        const referencePng = await imageDataUrlToPngWithAlpha(dataUrl);
+        const cutout = await requestAiIpImage(cutoutPrompt, [referencePng], true);
+        dataUrl = await fetchImageDataUrl(cutout.url);
+        if (els.ipLoading) els.ipLoading.hidden = true;
+      } catch (error) {
+        if (els.ipLoading) els.ipLoading.hidden = true;
+        console.warn('[1moji] AI IP transparent cutout failed', error);
+      }
+      const style = primaryStyle() || { name: '手绘', en: 'HAND', palette: ['#f9e5a6', '#f5c6cf', '#c6dcf1'] };
+      const entity = entityById(state.entity);
+      const desc = state.customDesc.trim();
+      const name = defaultAiIpName();
+      const tags = [
+        themeName(),
+        style.name,
+        ...selectedPersonalities().map((item) => item.name).slice(0, 2),
+        entity ? entity.name : '',
+      ].filter(Boolean).slice(0, 4);
+      const ip = {
+        base: 'ai',
+        poseId: 'pose-1',
+        name,
+        aiImage: dataUrl,
+        image: dataUrl,
+        visual: 'hand',
+        styleName: style.name,
+        styleId: style.id || '',
+        styleEn: style.en || 'AI',
+        palette: style.palette || ['#f9e5a6', '#f5c6cf', '#c6dcf1'],
+        topicName: themeName(),
+        topicId: state.theme,
+        entityName: entity ? entity.name : '',
+        entityEn: entity ? entity.en : '',
+        entityId: entity ? entity.id : '',
+        tags,
+        tagline: desc || '一个按你的描述重新生成的原创 IP。',
+        custom: desc,
+        badge: `AI · ${style.en || 'ORIGINAL'}`,
+        createdAt: Date.now(),
+        id: `ip-ai-${Date.now().toString(36)}-${(idCounter += 1)}`,
+      };
+      ip.aiCharacter = makeAiCharacter(ip, dataUrl, style);
+      state.ip = ip;
+      state.mode = null;
+      state.result = null;
+      state.packName = `${name}的日常`;
+      state.combos = [];
+      state.comboEmotion = '';
+      state.comboAction = '';
+      state.comboCaption = '';
+      if (els.packName) els.packName.value = state.packName;
+      if (els.packCaptions) els.packCaptions.value = '';
+      els.ipAiCandidates.hidden = true;
+      els.ipResult.hidden = false;
+      if (els.aiIpName) els.aiIpName.value = name;
+      renderIp();
+      resetVideoPanel();
+      resetImagePanel();
+      renderComboChips();
+      syncComboState();
+      syncUi();
+      toast('IP 形象确定了，下一步选择静态或动态');
+      setTimeout(() => els.ipResult.scrollIntoView({ behavior: 'smooth', block: 'center' }), 160);
+    } catch (error) {
+      toast(`采用失败：${error.message || '再试一次'}`);
+    } finally {
+      if (els.confirmIpCandidate) {
+        els.confirmIpCandidate.textContent = '就用这个形象';
+        els.confirmIpCandidate.disabled = ipAiState.selected < 0;
+      }
+    }
+  }
+
+  async function handleGenerateIp() {
+    if (isBusy()) return;
+    if (!readyForIp()) {
+      const missing = [];
+      if (!hasTheme()) missing.push('主题');
+      if (totalStyles() === 0) missing.push('风格');
+      if (state.personalities.size === 0) missing.push('性格');
+      toast(`还差：${missing.join(' / ')}`);
+      return;
+    }
+    if (!state.customDesc.trim() && !state.entity) {
+      toast('先选一个类型，或者写一句你想要的形象');
+      return;
+    }
+    if (!imageState.config || !imageState.config.enabled) {
+      toast('AI 生图服务没连上，先用本地演示形象');
+      generateLocalIp(false);
+      return;
+    }
+    await generateAiIpCandidates();
+  }
+
+  async function handleRegenerateIp() {
+    if (ipAiState.busy) return;
+    if (state.ip && state.ip.base === 'ai') {
+      if (!imageState.config || !imageState.config.enabled) {
+        toast('AI 生图服务没连上');
+        return;
+      }
+      if (els.ipAiCandidates) els.ipAiCandidates.hidden = false;
+      await generateAiIpCandidates();
+      return;
+    }
+    generateLocalIp(true);
   }
 
   /* ---------------- sync UI ---------------- */
@@ -863,9 +1466,9 @@
     els.themeState.textContent = hasTheme() ? '已选 1 / 1' : '0 / 1';
     els.styleState.textContent = `${totalStyles()} / 5`;
     els.personalityState.textContent = `${state.personalities.size} / 5`;
-    els.ipState.textContent = state.generatingIp ? '正在生成…' : state.ip ? `${state.ip.name} 已生成` : '待生成';
+    els.ipState.textContent = state.generatingIp ? '正在生成…' : state.ip ? `${state.ip.name} 已生成` : ipAiState.candidates.length ? `${ipAiState.candidates.length} 个方案待选` : '待生成';
     els.modeState.textContent = !state.ip ? '先生成 IP' : state.mode ? (state.mode === 'static' ? '静态表情包' : '动态表情包') : '选一个';
-    els.packState.textContent = !state.mode ? '先选类型' : state.result ? '整套已生成' : '待配置';
+    els.packState.textContent = !state.mode ? '先选类型' : state.generatingPack ? '正在生成…' : state.result ? '整套已生成' : state.combos.length ? `已选 ${state.combos.length} 组` : '待添加组合';
 
     const completed = Object.values(checks).filter(Boolean).length;
     els.progressCount.textContent = String(completed);
@@ -914,16 +1517,16 @@
   function updatePackUi() {
     const ip = state.ip;
     const mode = state.mode;
-    const lines = captionLines();
-    const count = Number(state.count) || 3;
-    els.generatePackBtn.disabled = !ip || !mode || lines.length === 0 || state.generatingPack;
+    const count = state.combos.length || Number(state.count) || 3;
+    els.generatePackBtn.disabled = !ip || !mode || state.combos.length === 0 || state.generatingPack;
+    if (els.comboNext) els.comboNext.disabled = !ip || !mode || state.combos.length === 0 || state.generatingPack;
 
     if (!ip) {
       els.packMeta.textContent = '先完成 IP 形象和形式选择。';
     } else if (!mode) {
       els.packMeta.textContent = '先选择静态或动态。';
     } else {
-      els.packMeta.textContent = `${mode === 'static' ? '静态表情包' : '动态表情包'} · ${lines.length} 条文案 / 生成 ${count} 枚 · ${state.outputSize}px`;
+      els.packMeta.textContent = `${mode === 'static' ? '静态表情包' : '动态表情包'} · ${state.combos.length} 组组合 / 生成 ${count} 枚 · ${state.outputSize}px`;
     }
 
     const result = state.result;
@@ -931,7 +1534,7 @@
     els.downloadPackBtn.disabled = !result;
     els.regeneratePackBtn.disabled = !result || state.generatingPack;
     els.savePackBtn.disabled = !result || result.saved;
-    els.savePackLabel.textContent = result && result.saved ? '已存进作品集' : '存进作品集';
+    els.savePackLabel.textContent = result && result.saved ? '已存进我的创作' : '存进我的创作';
     els.downloadPackLabel.textContent = result && result.mode === 'dynamic' ? '下载动态演示' : '下载整套预览图';
   }
 
@@ -942,12 +1545,150 @@
     updateStepUi();
     updateCover();
     updatePackUi();
+    renderComboSelection();
     if (state.result) {
       els.packResult.hidden = false;
       els.packStale.hidden = !state.result.stale;
     } else {
       els.packResult.hidden = true;
     }
+    renderVideoUi();
+    renderImageUi();
+  }
+
+  /* ---------------- combo builder ---------------- */
+
+  function comboOptions(kind) {
+    const custom = {
+      emotion: state.customComboEmotions,
+      action: state.customComboActions,
+      caption: state.customComboCaptions,
+    }[kind] || [];
+    return [...COMBO_OPTIONS[kind], ...custom];
+  }
+
+  function ensureComboPackName() {
+    if (!state.packName && state.ip) state.packName = `${state.ip.name}的日常`;
+    if (els.packName && state.packName) els.packName.value = state.packName;
+  }
+
+  function renderComboChips() {
+    const selected = {
+      emotion: state.comboEmotion,
+      action: state.comboAction,
+      caption: state.comboCaption,
+    };
+    const boxes = {
+      emotion: els.comboEmotionChips,
+      action: els.comboActionChips,
+      caption: els.comboCaptionChips,
+    };
+    Object.keys(boxes).forEach((kind) => {
+      const box = boxes[kind];
+      if (!box) return;
+      box.innerHTML = comboOptions(kind)
+        .map((value, index) => {
+          const isSelected = selected[kind] === value;
+          return `<button class="combo-chip${isSelected ? ' is-selected' : ''}" type="button" data-combo-kind="${kind}" data-combo-value="${escapeHtml(value)}" style="--chip-i:${index}">
+            <span>${escapeHtml(value)}</span>
+          </button>`;
+        })
+        .join('');
+    });
+  }
+
+  function renderComboSelection() {
+    const slots = {
+      emotion: [els.comboEmotionSlot, state.comboEmotion, '表情 · 必选未选'],
+      action: [els.comboActionSlot, state.comboAction, '动作 · 必选未选'],
+      caption: [els.comboCaptionSlot, state.comboCaption, '文案 · 不选也行'],
+    };
+    Object.values(slots).forEach(([slot, value, placeholder]) => {
+      if (!slot) return;
+      slot.textContent = value || placeholder;
+      slot.classList.toggle('is-filled', Boolean(value));
+    });
+
+    if (els.addComboBtn) {
+      els.addComboBtn.disabled = !state.comboEmotion || !state.comboAction || state.combos.length >= COMBO_MAX;
+    }
+    if (els.comboCount) {
+      els.comboCount.textContent = state.combos.length ? `${state.combos.length} 组` : '尚未添加';
+    }
+    if (els.comboEmpty) {
+      els.comboEmpty.hidden = state.combos.length > 0;
+    }
+    if (els.comboList) {
+      els.comboList.innerHTML = state.combos
+        .map(
+          (combo, index) => `
+          <div class="combo-item" style="--combo-i:${index}">
+            <span class="combo-item-no">${String(index + 1).padStart(2, '0')}</span>
+            <span class="combo-item-chip combo-item-chip--emotion">${escapeHtml(combo.emotion)}</span>
+            <span class="combo-item-plus" aria-hidden="true">+</span>
+            <span class="combo-item-chip combo-item-chip--action">${escapeHtml(combo.action)}</span>
+            ${combo.caption ? `<span class="combo-item-plus" aria-hidden="true">+</span><span class="combo-item-chip combo-item-chip--caption">${escapeHtml(combo.caption)}</span>` : ''}
+            <button class="combo-item-remove" type="button" data-remove-combo="${index}" aria-label="删除第 ${index + 1} 个组合">×</button>
+          </div>`
+        )
+        .join('');
+    }
+    if (els.comboPackName && document.activeElement !== els.comboPackName) {
+      els.comboPackName.value = state.packName || '';
+    }
+    if (els.comboOutputSize) els.comboOutputSize.value = String(state.outputSize || 240);
+    if (els.comboNext) {
+      els.comboNext.disabled =
+        !state.mode || state.combos.length === 0 || state.generatingPack;
+    }
+  }
+
+  function syncComboState() {
+    state.captions = state.combos.map((combo) => combo.caption || combo.emotion).join('\n');
+    state.count = Math.max(1, state.combos.length);
+    ensureComboPackName();
+    if (els.packCaptions) els.packCaptions.value = state.captions;
+    if (els.packName) els.packName.value = state.packName;
+    if (els.outputSize) els.outputSize.value = String(state.outputSize);
+    updateCover();
+    updatePackUi();
+    renderComboSelection();
+    updateStepUi();
+    markPackStale();
+  }
+
+  function addCombo() {
+    if (!state.comboEmotion || !state.comboAction) {
+      toast('先选一个表情和一个动作');
+      return;
+    }
+    if (state.combos.length >= COMBO_MAX) {
+      toast(`最多添加 ${COMBO_MAX} 个组合`);
+      return;
+    }
+    const duplicate = state.combos.some(
+      (combo) => combo.emotion === state.comboEmotion && combo.action === state.comboAction && combo.caption === state.comboCaption
+    );
+    if (duplicate) {
+      toast('这个组合已经添加过了');
+      return;
+    }
+    state.combos.push({
+      emotion: state.comboEmotion,
+      action: state.comboAction,
+      caption: state.comboCaption,
+    });
+    state.comboEmotion = '';
+    state.comboAction = '';
+    state.comboCaption = '';
+    renderComboChips();
+    syncComboState();
+  }
+
+  function removeCombo(index) {
+    if (index < 0 || index >= state.combos.length) return;
+    state.combos.splice(index, 1);
+    syncComboState();
   }
 
   /* ---------------- pack generation ---------------- */
@@ -964,6 +1705,9 @@
   }
 
   function buildCaptions() {
+    if (state.combos.length) {
+      return state.combos.map((combo) => Array.from(combo.caption || '').slice(0, 20).join(''));
+    }
     const lines = captionLines();
     if (!lines.length) return [];
     const count = Number(state.count) || 3;
@@ -975,15 +1719,34 @@
     return out;
   }
 
+  function comboSticker(combo, char, index) {
+    const fallback = char.stickers[index % char.stickers.length];
+    if (!combo) return fallback;
+    const byMood = char.stickers.find((sticker) => sticker.moods.includes(combo.emotion));
+    if (byMood) return byMood;
+    const byLabel = char.stickers.find(
+      (sticker) => sticker.label.includes(combo.emotion) || combo.emotion.includes(sticker.label)
+    );
+    return byLabel || fallback;
+  }
+
   async function generatePack() {
     if (state.generatingPack || state.generatingIp) return;
     if (!state.ip || !state.mode) {
       toast('先完成 IP 形象和形式选择');
       return;
     }
+    if (!state.combos.length) {
+      toast('先添加至少一个表情组合');
+      return;
+    }
+    if (state.mode === 'dynamic' && !recorderMime()) {
+      toast('当前浏览器不支持视频录制，请换 Chrome 或 Edge 再试');
+      return;
+    }
     const captions = buildCaptions();
     if (!captions.length) {
-      toast('至少写一条表情文案');
+      toast('先添加至少一个表情组合');
       return;
     }
     const name = state.packName.trim() || `${state.ip.name}的日常`;
@@ -993,6 +1756,8 @@
     }
 
     state.generatingPack = true;
+    updateStepUi();
+    renderComboSelection();
     state.result = null;
     els.packResult.hidden = true;
     els.packLoading.hidden = false;
@@ -1004,16 +1769,37 @@
       await document.fonts.load('400 84px "ZCOOL KuaiLe"').catch(() => {});
       const char = charById(state.ip.base);
       const items = [];
+      const videoSize = Math.min(512, Math.max(240, Number(state.outputSize) || 240));
+      if (state.result && state.result.items) {
+        state.result.items.forEach((item) => {
+          if (item.videoUrl) URL.revokeObjectURL(item.videoUrl);
+        });
+      }
       for (let i = 0; i < captions.length; i += 1) {
-        els.packLoadingText.textContent = `正在画第 ${i + 1} / ${captions.length} 枚…`;
-        const sticker = char.stickers[i % char.stickers.length];
-        const canvas = await composeSticker(state.ip, sticker, captions[i]);
-        items.push({
+        const combo = state.combos[i];
+        els.packLoadingText.textContent = state.mode === 'dynamic'
+          ? `正在录制第 ${i + 1} / ${captions.length} 枚动效…`
+          : `正在画第 ${i + 1} / ${captions.length} 枚…`;
+        const sticker = comboSticker(combo, char, i);
+        const canvas = await composeSticker(state.ip, sticker, captions[i], combo);
+        const item = {
           id: `item-${i}`,
-          label: captions[i],
+          label: combo ? (combo.caption || `${combo.emotion} · ${combo.action}`) : captions[i],
           canvas,
           thumb: scaledCanvas(canvas, 480).toDataURL('image/png'),
-        });
+          videoBlob: null,
+          videoUrl: '',
+        };
+        if (state.mode === 'dynamic') {
+          const blob = await withTimeout(
+            recordComboVideo(canvas, combo, videoSize),
+            22000,
+            '单个动效录制超时'
+          );
+          item.videoBlob = blob;
+          item.videoUrl = URL.createObjectURL(blob);
+        }
+        items.push(item);
         await delay(55);
       }
 
@@ -1066,11 +1852,13 @@
         (item, index) => `
         <div class="result-tile${result.mode === 'dynamic' ? ' is-dynamic' : ''}" style="--d:${(index * 0.13).toFixed(2)}s">
           <div class="result-art">
-            <img src="${item.thumb}" alt="${escapeHtml(item.label)}" loading="lazy">
+            ${result.mode === 'dynamic' && item.videoUrl
+              ? `<video src="${item.videoUrl}" autoplay loop muted playsinline poster="${item.thumb}" aria-label="${escapeHtml(item.label)}動效"></video>`
+              : `<img src="${item.thumb}" alt="${escapeHtml(item.label)}" loading="lazy">`}
           </div>
           <div class="result-label">
             <span>${escapeHtml(item.label)}${result.mode === 'dynamic' ? ' · 动效' : ''}</span>
-            <button class="item-download" type="button" data-download-item="${item.id}" title="下载这一枚 ${result.outputSize}px PNG" aria-label="下载${escapeHtml(item.label)}">
+            <button class="item-download" type="button" data-download-item="${item.id}" title="${result.mode === 'dynamic' ? '下载这一枚动效 WebM' : `下载这一枚 ${result.outputSize}px PNG`}" aria-label="下载${escapeHtml(item.label)}">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
             </button>
           </div>
@@ -1163,7 +1951,131 @@
     });
   }
 
-  async function composeSticker(ip, sticker, caption) {
+  function drawActionTag(ctx, action) {
+    if (!action) return;
+    ctx.save();
+    ctx.font = '400 26px "ZCOOL KuaiLe", "PingFang SC", sans-serif';
+    const text = `动作 · ${action}`;
+    const w = Math.min(300, ctx.measureText(text).width + 34);
+    roundedRect(ctx, 64, 58, w, 46, 14);
+    ctx.fillStyle = 'rgba(255, 253, 247, 0.88)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(30, 27, 22, 0.55)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(30, 27, 22, 0.72)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 81, 82);
+    ctx.restore();
+  }
+
+  function drawHeart(ctx, x, y, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.18);
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.28);
+    ctx.bezierCurveTo(-size * 0.7, -size * 0.18, -size * 0.55, -size * 0.7, 0, -size * 0.34);
+    ctx.bezierCurveTo(size * 0.55, -size * 0.7, size * 0.7, -size * 0.18, 0, size * 0.28);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(30, 27, 22, 0.7)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawNote(ctx, x, y, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.22);
+    ctx.beginPath();
+    ctx.ellipse(0, size * 0.42, size * 0.26, size * 0.19, -0.28, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(30, 27, 22, 0.62)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(size * 0.23, size * 0.42);
+    ctx.lineTo(size * 0.23, -size * 0.34);
+    ctx.quadraticCurveTo(size * 0.52, -size * 0.42, size * 0.64, -size * 0.18);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawActionDecoration(ctx, action = '', alpha = 1) {
+    if (!action) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (/跳|跃/.test(action)) {
+      for (let i = 0; i < 3; i += 1) {
+        ctx.beginPath();
+        ctx.arc(512, 900, 64 + i * 38, Math.PI * 0.18, Math.PI * 0.82);
+        ctx.strokeStyle = `rgba(30, 27, 22, ${0.16 - i * 0.03})`;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+    }
+    if (/跳|舞/.test(action)) {
+      drawNote(ctx, 178, 370, 92, '#f5c6cf');
+      drawNote(ctx, 842, 300, 74, '#c6dcf1');
+    }
+    if (/拥抱|比心|飞吻|心动/.test(action) || /吻/.test(action)) {
+      drawHeart(ctx, 848, 360, 82, '#f4a9b9');
+      drawHeart(ctx, 156, 470, 52, '#f7c7d0');
+      drawHeart(ctx, 780, 550, 34, '#f8de8b');
+    }
+    if (/鼓掌|击掌|点赞|加油/.test(action)) {
+      drawSparkle(ctx, 830, 356, 26, 0.8);
+      drawSparkle(ctx, 170, 348, 18, 0.6);
+      drawSparkle(ctx, 796, 520, 15, 0.5);
+    }
+    if (/摊手|摇头|无奈/.test(action)) {
+      ctx.font = '400 76px "ZCOOL KuaiLe", "PingFang SC", sans-serif';
+      ctx.fillStyle = 'rgba(30, 27, 22, 0.35)';
+      ctx.textAlign = 'center';
+      ctx.fillText('？', 842, 356);
+      ctx.font = '400 46px "ZCOOL KuaiLe", sans-serif';
+      ctx.fillText('…', 178, 420);
+    }
+    if (/转圈/.test(action)) {
+      ctx.beginPath();
+      ctx.arc(512, 470, 310, 0.2, Math.PI * 1.45);
+      ctx.strokeStyle = 'rgba(30, 27, 22, 0.18)';
+      ctx.lineWidth = 5;
+      ctx.setLineDash([12, 15]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (/走路|狂奔/.test(action)) {
+      for (let i = 0; i < 3; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(120 + i * 18, 620 + i * 60);
+        ctx.lineTo(60 + i * 18, 620 + i * 60);
+        ctx.strokeStyle = `rgba(30, 27, 22, ${0.2 - i * 0.04})`;
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      ctx.font = '400 42px "ZCOOL KuaiLe", sans-serif';
+      ctx.fillStyle = 'rgba(30, 27, 22, 0.28)';
+      ctx.textAlign = 'center';
+      ctx.fillText('哒哒哒', 810, 620);
+    }
+    if (/摆烂|蔫|睡/.test(action)) {
+      ctx.font = '400 58px "ZCOOL KuaiLe", sans-serif';
+      ctx.fillStyle = 'rgba(30, 27, 22, 0.34)';
+      ctx.textAlign = 'center';
+      ctx.fillText('z z z', 820, 330);
+    }
+    ctx.restore();
+  }
+
+  async function composeSticker(ip, sticker, caption, combo = null) {
     const image = await loadImage(sticker.src);
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -1189,7 +2101,12 @@
 
     drawSparkle(ctx, 118, 132, 24, 0.18);
     drawSparkle(ctx, 922, 174, 15, 0.14);
+    if (combo) {
+      drawActionTag(ctx, combo.action);
+      drawActionDecoration(ctx, combo.action, 0.9);
+    }
 
+    if (caption) {
     const length = Math.max(4, Array.from(caption).length);
     const fontSize = Math.min(96, Math.max(36, Math.floor(720 / length)));
     ctx.font = `400 ${fontSize}px "ZCOOL KuaiLe", "PingFang SC", "Hiragino Sans GB", sans-serif`;
@@ -1231,6 +2148,7 @@
     ctx.font = `400 ${fontSize}px "ZCOOL KuaiLe", "PingFang SC", "Hiragino Sans GB", sans-serif`;
     ctx.fillText(caption, 0, 6);
     ctx.restore();
+    }
 
     ctx.save();
     ctx.font = '400 22px "ZCOOL KuaiLe", "PingFang SC", sans-serif';
@@ -1444,6 +2362,74 @@
     });
   }
 
+  function actionMotion(action, elapsed, duration) {
+    const progress = elapsed / duration;
+    const s = Math.sin(progress * Math.PI * 2);
+    let x = 0;
+    let y = 0;
+    let rotate = 0;
+    let scale = 1;
+    if (/跳|跃/.test(action)) {
+      y = -Math.abs(s) * 28;
+      scale = 1 + Math.abs(s) * 0.018;
+    } else if (/舞/.test(action)) {
+      x = s * 16;
+      rotate = s * 0.035;
+      y = -Math.abs(s) * 10;
+    } else if (/拥抱/.test(action)) {
+      scale = 1 + Math.abs(s) * 0.035;
+      rotate = s * 0.012;
+    } else if (/比心|飞吻|心动|吻/.test(action)) {
+      y = -Math.abs(s) * 12;
+      scale = 1 + Math.abs(s) * 0.025;
+    } else if (/挥手/.test(action)) {
+      rotate = s * 0.045;
+      x = s * 6;
+    } else if (/鼓掌|击掌|点赞|加油/.test(action)) {
+      scale = 1 + Math.abs(s) * 0.03;
+      y = -Math.abs(s) * 8;
+    } else if (/转圈/.test(action)) {
+      rotate = s * 0.08;
+      x = s * 10;
+    } else if (/走路|狂奔/.test(action)) {
+      x = s * 22;
+      y = -Math.abs(s) * 8;
+      rotate = s * 0.018;
+    } else if (/摆烂|蔫|睡/.test(action)) {
+      y = Math.abs(s) * 18;
+      rotate = -s * 0.03;
+      scale = 1 - Math.abs(s) * 0.018;
+    } else if (/摇头|无奈/.test(action)) {
+      rotate = s * 0.045;
+    } else {
+      y = -Math.abs(s) * 6;
+      scale = 1 + Math.abs(s) * 0.012;
+    }
+    return { x, y, rotate, scale };
+  }
+
+  async function recordComboVideo(baseCanvas, combo, size) {
+    const duration = 2.35;
+    return recordCanvas((ctx, elapsed) => {
+      drawDynamicBackground(ctx, size);
+      const motion = actionMotion(combo ? combo.action : '', elapsed, duration);
+      const unit = size / 1024;
+      ctx.save();
+      ctx.translate(size / 2 + motion.x * unit, size / 2 + motion.y * unit);
+      ctx.rotate(motion.rotate);
+      ctx.scale(motion.scale, motion.scale);
+      ctx.drawImage(baseCanvas, -size / 2, -size / 2, size, size);
+      ctx.restore();
+      if (combo) {
+        ctx.save();
+        ctx.scale(unit, unit);
+        const pulse = 0.62 + Math.abs(Math.sin((elapsed / duration) * Math.PI * 2)) * 0.25;
+        drawActionDecoration(ctx, combo.action, pulse);
+        ctx.restore();
+      }
+    }, duration, size);
+  }
+
   function drawDynamicBackground(ctx, size) {
     ctx.fillStyle = '#fbf8ef';
     ctx.fillRect(0, 0, size, size);
@@ -1552,13 +2538,18 @@
     if (!state.result) return;
     const item = state.result.items.find((entry) => entry.id === id);
     if (!item) return;
+    if (state.result.mode === 'dynamic' && item.videoBlob) {
+      downloadBlob(item.videoBlob, `${sanitizeName(state.result.name)}-${sanitizeName(item.label)}.webm`);
+      toast('这一枚动效已开始下载');
+      return;
+    }
     const size = state.result.outputSize || 240;
     const blob = await canvasToBlob(scaledCanvas(item.canvas, size));
     if (blob) {
       downloadBlob(blob, `${sanitizeName(state.result.name)}-${sanitizeName(item.label)}-${size}.png`);
       toast(
         state.result.mode === 'dynamic'
-          ? '已下载这一枚的静态帧；整套动效请用「下载动态演示」'
+          ? '动效暂不可用，已下载静态帧'
           : '单枚表情已开始下载'
       );
     }
@@ -1584,8 +2575,783 @@
     }
     result.saved = true;
     els.savePackBtn.disabled = true;
-    els.savePackLabel.textContent = '已存进作品集';
-    toast('整套表情已存进作品集', { label: '去作品集', href: 'index.html#saved' });
+    els.savePackLabel.textContent = '已存进我的创作';
+    toast('整套表情已存进我的创作', { label: '去我的创作', href: 'creations.html#saved' });
+  }
+
+  /* ---------------- AI video (TokenHub · MiniMax Video H3 Lite) ---------------- */
+
+  function videoBusy() {
+    return (
+      videoState.status === 'submitting' ||
+      videoState.status === 'queued' ||
+      videoState.status === 'running'
+    );
+  }
+
+  const ENTITY_LOOKS = {
+    person: '圆脸、豆豆眼、短刘海或一撮呆毛、短手短脚、软乎乎的比例',
+    animal: '圆脸、竖耳、短腿、豆豆眼、小尾巴、软毛质感',
+    plant: '圆叶或花瓣、细茎、嫩芽、豆豆眼、软萌表情',
+    food: '圆润的食物本体、短手短脚、豆豆眼、可口的配色',
+    object: '拟人化的物体、圆角轮廓、短手短脚、豆豆眼',
+  };
+
+  const THEME_SCENES = {
+    universal: '米白手账桌面，露出纸胶带、贴纸角和一角拍立得',
+    hot: '手机屏幕边缘和飘起的热搜聊天气泡',
+    festival: '纸灯笼、彩带、礼物盒和金色纸屑',
+    study: '教室课桌，摊开的练习册、铅笔、橡皮和半杯水',
+    work: '办公桌，打开的笔记本电脑、咖啡杯、便利贴和键盘',
+    couple: '咖啡馆小桌，两只杯子、心形糖纸和窗边光',
+    graduation: '操场看台，学士帽、毕业证书和彩带',
+    moments: '朋友圈九宫格边框、相机和咖啡',
+    redpacket: '红包、金币和金色纸屑',
+    gaming: '掌机、像素砖块和游戏手柄',
+    fitness: '瑜伽垫、哑铃和运动水壶',
+    roast: '聊天气泡、表情包梗图和手机',
+    group: '群聊气泡、手机和叠在一起的便签',
+    solar: '节气花草、纸伞和暖色落叶',
+    invite: '餐厅小桌、电影票和邀请函',
+    motivate: '手写便利贴、打气横幅和星星贴纸',
+  };
+
+  const PERSONALITY_EXPRESSIONS = {
+    soft: '微弯眼、脸颊泛红、双手抱着小物，身体轻轻歪向一侧',
+    sunny: '眼睛亮亮的、露出小虎牙，抬手打招呼，动作轻快',
+    lively: '眨眼、歪头、单脚跳起，头发和配饰跟着弹动',
+    playful: '挑眉偷笑、伸出一只手做鬼脸，身体微微后仰',
+    cool: '半眯眼、抱臂侧目、嘴角轻轻上扬，站姿松弛',
+    fierce: '皱眉、鼓起脸颊、双手叉腰，头顶冒出一点小脾气',
+    lazy: '半眯眼、肩膀放松、身体往下塌，像刚睡醒',
+    shy: '低头捏着衣角，抬眼看镜头，脸颊泛红',
+    sad: '嘴角下垂、眼眶微红，肩膀缩起来',
+  };
+
+  const PERSONALITY_ACTIONS = {
+    soft: '先轻轻眨眼，再歪头抱紧手里的小物，肩膀轻轻起伏',
+    sunny: '先蹦一下，再挥手和眨眼，最后回到站姿',
+    lively: '先小跳一步，再转半圈、挥手，最后站稳',
+    playful: '先歪头偷笑，再伸手比一个小动作，最后挑眉',
+    cool: '先抱臂侧目，再挑眉、嘴角上扬，最后放松肩膀',
+    fierce: '先皱眉跺脚，头顶冒小火花，最后哼一声',
+    lazy: '先打一个哈欠，再伸懒腰，身体慢慢靠下',
+    shy: '先低头捏衣角，再抬眼看镜头，轻轻点头',
+    sad: '先吸吸鼻子，再低头缩肩，慢慢呼一口气',
+  };
+
+  function themeSceneText() {
+    return THEME_SCENES[state.theme] || THEME_SCENES.universal;
+  }
+
+  function promptAppearanceText() {
+    const ip = state.ip;
+    if (!ip) return '';
+    const char = ip.base === 'ai' ? ip : charById(ip.base);
+    const entity = ip.entityName || (entityById(state.entity) && entityById(state.entity).name) || '';
+    const desc = (ip.custom || (char && char.description) || '').trim();
+    const tags = (ip.tags || []).slice(0, 3).join('、');
+    const palette = (ip.palette || []).slice(0, 3).join(' / ');
+    const bits = [];
+    if (entity) bits.push(`${entity}形态`);
+    if (desc) bits.push(`设定是“${desc.slice(0, 80)}”`);
+    const entityId = ip.entityId || state.entity;
+    if (entityId && ENTITY_LOOKS[entityId]) bits.push(`外观参考：${ENTITY_LOOKS[entityId]}`);
+    if (tags) bits.push(`关键词：${tags}`);
+    if (palette) bits.push(`主色：${palette}`);
+    return bits.join('；');
+  }
+
+  function promptExpressionText() {
+    const trait = primaryPersonality();
+    return (trait && PERSONALITY_EXPRESSIONS[trait.id]) || '自然、放松、有辨识度的表情，眼神看向镜头';
+  }
+
+  function promptActionText() {
+    const trait = primaryPersonality();
+    return (trait && PERSONALITY_ACTIONS[trait.id]) || '轻轻呼吸、眨眼、微微歪头，最后回到接近首帧的姿势';
+  }
+
+  function defaultVideoPrompt() {
+    const ip = state.ip;
+    if (!ip) return '';
+    const entity = entityById(state.entity)?.name || '';
+    const styles = selectedStyles().map((style) => style.name).slice(0, 3).join('、');
+    const personalities = selectedPersonalities().map((item) => item.name).slice(0, 3).join('、');
+    const theme = themeName();
+    const about = [];
+    if (theme) about.push(`${theme}主题`);
+    if (styles) about.push(`${styles}风格`);
+    if (personalities) about.push(`性格${personalities}`);
+    const head = `${ip.name}，${entity ? `一个${entity}表情包角色` : '一个表情包角色'}${about.length ? `，${about.join('，')}` : ''}。`;
+    const appearance = promptAppearanceText();
+    return (
+      `${head}${appearance ? `外观细节：${appearance}。` : ''}` +
+      `表情：${promptExpressionText()}。` +
+      `动作：以首帧为唯一造型基准，从首帧姿态开始，${promptActionText()}；动作幅度适中，4 秒内完成一个完整小动作，首尾姿态接近，适合循环。` +
+      `镜头：固定平视中景，1:1 方形，角色居中，不推拉、不旋转。` +
+      `背景：沿用首帧，保持干净，不新增道具或场景。` +
+      `风格：手账纸贴纸质感，2D 扁平插画，粗黑描边，柔和配色。` +
+      `严格保持脸型、五官、发型/配饰和配色，不变脸、不换装、不增加其他角色，不出现文字、水印或 logo。`
+    );
+  }
+
+  function fillVideoPrompt(force) {
+    if (!els.aiVideoPrompt) return;
+    if (videoState.promptTouched && !force) return;
+    const text = defaultVideoPrompt();
+    if (text) els.aiVideoPrompt.value = text;
+  }
+
+  async function buildVideoFrame(ip) {
+    const sticker = stickerById(ip.base, ip.poseId);
+    const image = await loadImage(sticker.src);
+    const size = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#fbf8ef';
+    ctx.fillRect(0, 0, size, size);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(30, 27, 22, 0.055)';
+    ctx.lineWidth = 2;
+    for (let i = 128; i < size; i += 128) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const glow = ctx.createRadialGradient(size / 2, size * 0.46, size * 0.08, size / 2, size * 0.46, size * 0.62);
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, size, size);
+
+    const maxW = 700;
+    const maxH = 700;
+    const scale = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight, 1.6);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    const x = (size - width) / 2;
+    const y = (size - height) / 2 + 12;
+
+    drawWhiteOutline(ctx, image, x, y, width, height);
+    ctx.save();
+    const filter = VISUAL_FILTER[ip.visual] || 'none';
+    if (filter !== 'none' && 'filter' in ctx) ctx.filter = filter;
+    if (ip.visual === 'pixel') ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, x, y, width, height);
+    ctx.restore();
+
+    return canvas.toDataURL('image/png');
+  }
+
+  function renderVideoHint() {
+    if (!els.aiVideoHint) return;
+    const cfg = videoState.config;
+    const hint = els.aiVideoHint;
+    hint.classList.remove('is-warn');
+    if (videoState.status === 'error') {
+      hint.classList.add('is-warn');
+      hint.textContent = `生成失败：${videoState.error}`;
+      return;
+    }
+    if (videoBusy()) {
+      hint.textContent = '正在提交并等待出片，可以继续逛页面，完成后这里会自动预览。';
+      return;
+    }
+    if (!cfg) {
+      hint.classList.add('is-warn');
+      hint.textContent =
+        '视频服务没连上：请用 start.command 启动站点（需要本地 server.py 转发 API Key），不要直接双击 HTML。';
+      return;
+    }
+    if (!cfg.enabled) {
+      hint.classList.add('is-warn');
+      hint.textContent =
+        cfg.reason === 'missing_key'
+          ? '还没有配置 TokenHub API Key：把 .env.example 复制成 .env 并填入 TOKENHUB_API_KEY，然后重启服务。'
+          : '当前启动方式关闭了视频接口（公网预览不转发 API Key）。本机请用 start.command。';
+      return;
+    }
+    hint.textContent = '生成会消耗 TokenHub 额度，480P / 4 秒最省；首帧取当前 IP 形象，画幅跟随首帧。';
+  }
+
+  function updateVideoPanel() {
+    if (!els.aiVideoPanel) return;
+    const show = Boolean(state.ip) && state.mode === 'dynamic';
+    els.aiVideoPanel.hidden = !show;
+    if (!show) return;
+    els.aiVideoName.textContent = state.ip.name;
+    fillVideoPrompt();
+
+    if (videoState.customFrame) {
+      els.aiVideoPoster.src = videoState.customFrame;
+      els.aiVideoPoster.hidden = false;
+      return;
+    }
+
+    const key = `${state.ip.base}:${state.ip.poseId}:${state.ip.visual}`;
+    if (key !== videoState.posterKey) {
+      videoState.posterKey = key;
+      buildVideoFrame(state.ip)
+        .then((url) => {
+          if (!url || videoState.posterKey !== key) return;
+          videoState.poster = url;
+          if (videoState.status !== 'done') {
+            els.aiVideoPoster.src = url;
+            els.aiVideoPoster.hidden = false;
+          }
+        })
+        .catch(() => {
+          if (videoState.posterKey !== key) return;
+          els.aiVideoPoster.src = stickerById(state.ip.base, state.ip.poseId).src;
+        });
+    }
+  }
+
+  function renderVideoUi() {
+    if (!els.aiVideoPanel) return;
+    updateVideoPanel();
+    if (!state.ip) return;
+    const cfg = videoState.config;
+    const busy = videoBusy();
+    const ready = Boolean(cfg && cfg.enabled);
+
+    els.generateVideoBtn.disabled = busy || !ready;
+    if (els.resetVideoPromptBtn) els.resetVideoPromptBtn.disabled = busy;
+    els.aiVideoDuration.disabled = busy;
+    els.aiVideoResolution.disabled = busy;
+    els.aiVideoProgress.hidden = !busy;
+    els.aiVideoMeta.hidden = videoState.status !== 'done';
+    els.aiVideoState.textContent = VIDEO_STATUS_TEXT[videoState.status] || '待生成';
+    renderVideoHint();
+  }
+
+  function setVideoProgress(percent, text) {
+    const pct = Math.max(2, Math.min(96, Math.round(percent)));
+    if (els.aiVideoBar) els.aiVideoBar.style.width = `${pct}%`;
+    if (els.aiVideoStatus) els.aiVideoStatus.textContent = text;
+    if (els.aiVideoProgress) els.aiVideoProgress.hidden = false;
+  }
+
+  function failVideo(message) {
+    videoState.status = 'error';
+    videoState.error = message || '生成失败';
+    videoState.taskId = '';
+    if (els.aiVideoProgress) els.aiVideoProgress.hidden = true;
+    renderVideoUi();
+    toast(`AI 短片生成失败：${videoState.error}`);
+  }
+
+  function taskErrorMessage(task) {
+    const raw = task && task.error;
+    if (!raw) return '模型没有给出原因，检查模型是否已开启后付费、额度是否充足';
+    if (typeof raw === 'string') return raw;
+    return raw.message_zh || raw.message || raw.msg || JSON.stringify(raw).slice(0, 240);
+  }
+
+  function finishVideo(taskId, task) {
+    videoState.status = 'done';
+    videoState.taskId = taskId;
+    videoState.url = `${VIDEO_API}/tasks/${encodeURIComponent(taskId)}/file`;
+    els.aiVideoPlayer.src = videoState.url;
+    els.aiVideoPlayer.hidden = false;
+    els.aiVideoPoster.hidden = true;
+    els.aiVideoTag.textContent = 'MP4';
+    els.aiVideoProgress.hidden = true;
+    els.aiVideoMeta.hidden = false;
+    const seconds = task.duration || els.aiVideoDuration.value;
+    const resolution = task.resolution || els.aiVideoResolution.value;
+    els.aiVideoMetaText.textContent = `${seconds} 秒 · ${resolution} · ${task.model || 'MiniMax-Video-H3-Lite'}`;
+    renderVideoUi();
+    toast('AI 短片生成好了，可以预览或下载');
+    setTimeout(() => {
+      if (els.aiVideoFrame) els.aiVideoFrame.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+  }
+
+  async function pollVideoTask(taskId) {
+    const startedAt = videoState.startedAt || Date.now();
+    let failures = 0;
+    while (videoState.taskId === taskId && (videoState.status === 'queued' || videoState.status === 'running')) {
+      await delay(failures ? 6000 : 3000);
+      if (videoState.taskId !== taskId) return;
+      const elapsed = Math.round((Date.now() - startedAt) / 1000);
+      if (elapsed > 600) {
+        failVideo('等了 10 分钟还没出片，任务可能还在后台跑，可以稍后到 TokenHub 控制台查看');
+        return;
+      }
+
+      let data = null;
+      try {
+        const res = await fetch(`${VIDEO_API}/tasks/${encodeURIComponent(taskId)}`, { cache: 'no-store' });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+        }
+        failures = 0;
+      } catch (error) {
+        failures += 1;
+        if (failures >= 4) {
+          failVideo(`查询任务失败：${error.message || error}`);
+          return;
+        }
+        setVideoProgress(30, `网络有点抖，正在重试（${failures} / 4）…`);
+        continue;
+      }
+
+      const task = data.task || {};
+      const status = String(task.status || '').toLowerCase();
+      if (status === 'succeeded') {
+        finishVideo(taskId, task);
+        return;
+      }
+      if (status === 'failed' || status === 'cancelled') {
+        failVideo(taskErrorMessage(task));
+        return;
+      }
+      videoState.status = status === 'queued' ? 'queued' : 'running';
+      const percent = status === 'queued' ? Math.min(16, 8 + elapsed * 0.3) : Math.min(90, 18 + elapsed * 0.6);
+      setVideoProgress(
+        percent,
+        `${status === 'queued' ? '排队中' : '画面生成中'} · 已等 ${elapsed} 秒（通常 1–3 分钟）`
+      );
+      els.aiVideoState.textContent = VIDEO_STATUS_TEXT[videoState.status];
+    }
+  }
+
+  async function generateVideo() {
+    if (videoBusy() || !state.ip) return;
+    const cfg = videoState.config;
+    if (!cfg || !cfg.enabled) {
+      renderVideoUi();
+      return;
+    }
+
+    const prompt = (els.aiVideoPrompt.value || '').trim() || defaultVideoPrompt();
+    if (!prompt) {
+      toast('先写一句镜头描述，再生成短片');
+      return;
+    }
+    els.aiVideoPrompt.value = prompt;
+    videoState.promptTouched = true;
+
+    const duration = Number(els.aiVideoDuration.value) || 4;
+    const resolution = els.aiVideoResolution.value || '480P';
+
+    videoState.status = 'submitting';
+    videoState.error = '';
+    videoState.taskId = '';
+    videoState.startedAt = Date.now();
+    setVideoProgress(5, '正在合成首帧、提交任务…');
+    renderVideoUi();
+
+    let firstFrame = '';
+    if (videoState.customFrame) {
+      firstFrame = videoState.customFrame;
+    } else {
+      try {
+        firstFrame = await buildVideoFrame(state.ip);
+      } catch (error) {
+        console.warn('[1moji] first frame failed', error);
+      }
+    }
+
+    try {
+      const res = await fetch(`${VIDEO_API}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, firstFrame, duration, resolution, ratio: '1:1' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      }
+      videoState.taskId = data.taskId;
+      videoState.status = 'queued';
+      setVideoProgress(10, '任务已提交，正在排队…');
+      renderVideoUi();
+      pollVideoTask(data.taskId);
+    } catch (error) {
+      failVideo(error.message || '提交失败');
+    }
+  }
+
+  function resetVideoPanel() {
+    videoState.status = 'idle';
+    videoState.taskId = '';
+    videoState.url = '';
+    videoState.error = '';
+    videoState.startedAt = 0;
+    videoState.poster = '';
+    videoState.posterKey = '';
+    videoState.customFrame = '';
+    if (els.clearVideoFrameBtn) els.clearVideoFrameBtn.hidden = true;
+    if (els.aiVideoPlayer) {
+      try {
+        els.aiVideoPlayer.pause();
+      } catch (error) {
+        /* ignore */
+      }
+      els.aiVideoPlayer.removeAttribute('src');
+      els.aiVideoPlayer.hidden = true;
+      if (typeof els.aiVideoPlayer.load === 'function') els.aiVideoPlayer.load();
+    }
+    if (els.aiVideoPoster) els.aiVideoPoster.hidden = false;
+    if (els.aiVideoTag) els.aiVideoTag.textContent = '首帧';
+    if (els.aiVideoMeta) els.aiVideoMeta.hidden = true;
+    if (els.aiVideoProgress) els.aiVideoProgress.hidden = true;
+    if (els.aiVideoBar) els.aiVideoBar.style.width = '0%';
+    if (els.aiVideoPrompt) {
+      videoState.promptTouched = false;
+      els.aiVideoPrompt.value = defaultVideoPrompt();
+    }
+    renderVideoUi();
+  }
+
+  function downloadVideo() {
+    if (videoState.status !== 'done' || !videoState.taskId) return;
+    const base = sanitizeName(state.packName || (state.ip ? state.ip.name : '1moji'));
+    const url = `${videoState.url}?name=${encodeURIComponent(`${base}-AI短片.mp4`)}`;
+    window.location.assign(url);
+    toast('短片开始下载');
+  }
+
+  async function loadVideoConfig() {
+    try {
+      const res = await fetch(`${VIDEO_API}/config`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      }
+      videoState.config = data;
+      videoState.configError = '';
+    } catch (error) {
+      videoState.config = null;
+      videoState.configError = error.message || '视频服务不可用';
+    }
+    renderVideoUi();
+  }
+
+
+  /* ---------------- AI image (TokenHub · Seedream Image v5.0 Pro) ---------------- */
+
+  function imageBusy() {
+    return imageState.status === 'generating';
+  }
+
+  function defaultImagePrompt() {
+    const ip = state.ip;
+    if (!ip) return '';
+    const entity = entityById(state.entity)?.name || '';
+    const styles = selectedStyles().map((style) => style.name).slice(0, 3).join('、');
+    const personalities = selectedPersonalities().map((item) => item.name).slice(0, 3).join('、');
+    const theme = themeName();
+    const bits = [ip.name, entity ? `${entity}形态的原创 IP` : '原创 IP'];
+    if (theme) bits.push(`${theme}主题`);
+    if (styles) bits.push(`${styles}风格`);
+    if (personalities) bits.push(`性格${personalities}`);
+    const appearance = promptAppearanceText();
+    const prompt = (
+      `${bits.join('，')}。` +
+      `${appearance ? `外观细节：${appearance}；请把体型、头身比、五官、耳朵/尾巴/配饰、材质和主色补全，不要只画泛泛的轮廓。` : ''}` +
+      `表情与姿势：${promptExpressionText()}。` +
+      `场景：${themeSceneText()}。` +
+      `构图：1:1 方形，平视中景，角色居中，占画面约 65%，四周留出手账纸留白。` +
+      `风格：2D 手绘贴纸，粗黑描边，扁平柔和配色，奶油纸张纹理，干净不杂乱。` +
+      `光线：柔和侧前方暖光，轻纸片投影。` +
+      `不要出现文字、水印、logo、边框、多个角色或复杂背景。`
+    );
+    return prompt.slice(0, 590);
+  }
+
+  function fillImagePrompt(force) {
+    if (!els.aiImagePrompt) return;
+    if (imageState.promptTouched && !force) return;
+    const text = defaultImagePrompt();
+    if (text) els.aiImagePrompt.value = text;
+  }
+
+  async function stickerDataUrl(ip) {
+    const sticker = stickerById(ip.base, ip.poseId);
+    const image = await loadImage(sticker.src);
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('read failed'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function renderImageHint() {
+    if (!els.aiImageHint) return;
+    const cfg = imageState.config;
+    const hint = els.aiImageHint;
+    hint.classList.remove('is-warn');
+    if (imageState.status === 'error') {
+      hint.classList.add('is-warn');
+      hint.textContent = `生成失败：${imageState.error}`;
+      return;
+    }
+    if (imageBusy()) {
+      hint.textContent = '正在生成，通常 30–120 秒，可以继续逛页面，完成后这里会自动预览。';
+      return;
+    }
+    if (!cfg) {
+      hint.classList.add('is-warn');
+      hint.textContent =
+        '生图服务没连上：请用 start.command 启动站点（需要本地 server.py 转发 API Key），不要直接双击 HTML。';
+      return;
+    }
+    if (!cfg.enabled) {
+      hint.classList.add('is-warn');
+      hint.textContent =
+        cfg.reason === 'missing_key'
+          ? '还没有配置生图 Key：在 .env 里填 TOKENHUB_IMAGE_API_KEY（或复用 TOKENHUB_API_KEY），然后重启服务。'
+          : '当前启动方式关闭了生图接口（公网预览不转发 API Key）。本机请用 start.command。';
+      return;
+    }
+    hint.textContent = '生成会消耗 TokenHub 额度，通常 30–120 秒；透明背景只支持 PNG，参考图会随请求上传。';
+  }
+
+  function updateImagePanel() {
+    if (!els.aiImagePanel) return;
+    const show = Boolean(state.ip) && state.mode === 'static';
+    els.aiImagePanel.hidden = !show;
+    if (!show) return;
+    els.aiImageName.textContent = state.ip.name;
+    fillImagePrompt();
+    if (!imageState.id) {
+      els.aiImagePreview.src = stickerById(state.ip.base, state.ip.poseId).src;
+    }
+  }
+
+  function renderImageUi() {
+    if (!els.aiImagePanel) return;
+    updateImagePanel();
+    if (!state.ip) return;
+    const cfg = imageState.config;
+    const busy = imageBusy();
+    const ready = Boolean(cfg && cfg.enabled);
+
+    els.generateImageBtn.disabled = busy || !ready;
+    els.resetImagePromptBtn.disabled = busy;
+    els.aiImageSize.disabled = busy;
+    els.aiImageBackground.disabled = busy;
+    els.aiImageUseReference.disabled = busy;
+    els.aiImageProgress.hidden = !busy;
+    els.aiImageMeta.hidden = imageState.status !== 'done';
+    els.aiImageState.textContent = IMAGE_STATUS_TEXT[imageState.status] || '待生成';
+    if (els.clearVideoFrameBtn) els.clearVideoFrameBtn.hidden = !videoState.customFrame;
+    renderImageHint();
+  }
+
+  function setImageProgress(percent, text) {
+    const pct = Math.max(2, Math.min(96, Math.round(percent)));
+    if (els.aiImageBar) els.aiImageBar.style.width = `${pct}%`;
+    if (els.aiImageStatus) els.aiImageStatus.textContent = text;
+    if (els.aiImageProgress) els.aiImageProgress.hidden = false;
+  }
+
+  function startImageTimer() {
+    stopImageTimer();
+    imageState.timer = setInterval(() => {
+      const elapsed = Math.round((Date.now() - imageState.startedAt) / 1000);
+      const percent = Math.min(92, 10 + elapsed * 0.7);
+      setImageProgress(percent, `正在生成 · 已等 ${elapsed} 秒（通常 30–120 秒）`);
+      if (els.aiImageState) els.aiImageState.textContent = `生成中 ${elapsed}s`;
+    }, 1000);
+  }
+
+  function stopImageTimer() {
+    if (imageState.timer) clearInterval(imageState.timer);
+    imageState.timer = null;
+  }
+
+  async function generateImage() {
+    if (imageBusy() || !state.ip) return;
+    const cfg = imageState.config;
+    if (!cfg || !cfg.enabled) {
+      renderImageUi();
+      return;
+    }
+
+    const prompt = (els.aiImagePrompt.value || '').trim() || defaultImagePrompt();
+    if (!prompt) {
+      toast('先写一句画面描述');
+      return;
+    }
+    els.aiImagePrompt.value = prompt;
+    imageState.promptTouched = true;
+
+    const size = els.aiImageSize.value || '1K';
+    const transparent = els.aiImageBackground.value === 'transparent';
+    const useReference = els.aiImageUseReference.checked;
+
+    const token = ++imageState.token;
+    imageState.status = 'generating';
+    imageState.id = '';
+    imageState.url = '';
+    imageState.error = '';
+    imageState.startedAt = Date.now();
+    setImageProgress(6, '正在准备参考图…');
+    renderImageUi();
+    startImageTimer();
+
+    let references = [];
+    if (useReference) {
+      try {
+        references = [await stickerDataUrl(state.ip)];
+      } catch (error) {
+        console.warn('[1moji] reference image failed', error);
+      }
+    }
+    if (token !== imageState.token) return;
+
+    try {
+      const res = await fetch(`${IMAGE_API}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, size, transparent, references }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (token !== imageState.token) return;
+      if (!res.ok || !data.ok) {
+        throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      }
+      stopImageTimer();
+      imageState.status = 'done';
+      imageState.id = data.id;
+      imageState.format = String(data.format || 'png').toLowerCase();
+      imageState.url = `${IMAGE_API}/${data.id}/file`;
+      els.aiImagePreview.src = imageState.url;
+      els.aiImagePreview.hidden = false;
+      els.aiImageTag.textContent = imageState.format === 'png' ? 'PNG' : 'JPG';
+      els.aiImageMetaText.textContent = `${data.size || size} · ${imageState.format.toUpperCase()} · ${
+        data.model || 'Seedream Image v5.0 Pro'
+      }`;
+      els.aiImageProgress.hidden = true;
+      renderImageUi();
+      toast('AI 生图完成，可以下载或拿去当短片首帧');
+    } catch (error) {
+      if (token !== imageState.token) return;
+      stopImageTimer();
+      imageState.status = 'error';
+      imageState.error = error.message || '生成失败';
+      els.aiImageProgress.hidden = true;
+      renderImageUi();
+      toast(`AI 生图失败：${imageState.error}`);
+    }
+  }
+
+  function resetImagePanel() {
+    imageState.token += 1;
+    stopImageTimer();
+    imageState.status = 'idle';
+    imageState.id = '';
+    imageState.url = '';
+    imageState.error = '';
+    imageState.startedAt = 0;
+    if (els.aiImagePreview) {
+      els.aiImagePreview.hidden = false;
+      els.aiImagePreview.src = state.ip ? stickerById(state.ip.base, state.ip.poseId).src : '';
+    }
+    if (els.aiImageTag) els.aiImageTag.textContent = '当前 IP';
+    if (els.aiImageMeta) els.aiImageMeta.hidden = true;
+    if (els.aiImageProgress) els.aiImageProgress.hidden = true;
+    if (els.aiImageBar) els.aiImageBar.style.width = '0%';
+    imageState.promptTouched = false;
+    fillImagePrompt(true);
+    renderImageUi();
+  }
+
+  function downloadImage() {
+    if (imageState.status !== 'done' || !imageState.id) return;
+    const ext = imageState.format === 'png' ? 'png' : 'jpg';
+    const base = sanitizeName(state.packName || (state.ip ? state.ip.name : '1moji'));
+    window.location.assign(
+      `${imageState.url}?name=${encodeURIComponent(`${base}-AI生图.${ext}`)}`
+    );
+    toast('图片开始下载');
+  }
+
+  function setVideoCustomFrame(dataUrl) {
+    videoState.customFrame = dataUrl;
+    videoState.status = 'idle';
+    videoState.taskId = '';
+    videoState.url = '';
+    videoState.error = '';
+    videoState.posterKey = 'custom';
+    if (els.aiVideoPlayer) {
+      els.aiVideoPlayer.removeAttribute('src');
+      els.aiVideoPlayer.hidden = true;
+    }
+    els.aiVideoPoster.src = dataUrl;
+    els.aiVideoPoster.hidden = false;
+    els.aiVideoTag.textContent = 'AI 首帧';
+    els.aiVideoMeta.hidden = true;
+    els.aiVideoProgress.hidden = true;
+    if (els.clearVideoFrameBtn) els.clearVideoFrameBtn.hidden = false;
+    renderVideoUi();
+    renderImageUi();
+  }
+
+  async function useImageAsFrame() {
+    if (imageState.status !== 'done' || !imageState.url) return;
+    els.useImageAsFrameBtn.disabled = true;
+    try {
+      const res = await fetch(imageState.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const dataUrl = await blobToDataUrl(blob);
+      setVideoCustomFrame(dataUrl);
+      toast('已设为 AI 短片首帧，往下滑到「AI 短片」就能生成');
+      setTimeout(() => {
+        if (els.aiVideoPanel) els.aiVideoPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 180);
+    } catch (error) {
+      toast('这张图读不出来，重新生成一次吧');
+    } finally {
+      els.useImageAsFrameBtn.disabled = false;
+    }
+  }
+
+  function clearVideoFrame() {
+    videoState.customFrame = '';
+    resetVideoPanel();
+    renderImageUi();
+    toast('短片首帧换回 IP 形象');
+  }
+
+  async function loadImageConfig() {
+    try {
+      const res = await fetch(`${IMAGE_API}/config`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      }
+      imageState.config = data;
+    } catch (error) {
+      imageState.config = null;
+    }
+    renderImageUi();
   }
 
   /* ---------------- events ---------------- */
@@ -1598,6 +3364,7 @@
       state.theme = button.dataset.topic;
       state.customTheme = '';
       els.customTheme.value = '';
+      if (state.descAuto && state.entity) randomDescriptionForEntity();
       if (state.ip) {
         clearIp();
         syncUi();
@@ -1709,17 +3476,23 @@
       const button = event.target.closest('[data-entity]');
       if (!button) return;
       const id = button.dataset.entity;
-      state.entity = state.entity === id ? null : id;
+      const wasAuto = state.descAuto;
+      const hadCustom = Boolean(state.customDesc.trim());
+      state.entity = id;
       if (state.ip) {
         clearIp();
         toast('类型变了，重新生成 IP 形象吧');
+      }
+      if (state.entity && (wasAuto || !hadCustom)) {
+        randomDescriptionForEntity();
       }
       syncUi();
     });
 
     els.customDesc.addEventListener('input', () => {
       state.customDesc = els.customDesc.value;
-      els.descCount.textContent = `${state.customDesc.length} / 60`;
+      state.descAuto = false;
+      els.descCount.textContent = `${state.customDesc.length} / 120`;
       if (state.ip) {
         state.ip.custom = state.customDesc.trim();
         if (state.ip.custom) {
@@ -1734,22 +3507,93 @@
 
     els.randomDesc.addEventListener('click', () => {
       if (isBusy()) return;
-      const idea = DESC_IDEAS[Math.floor(Math.random() * DESC_IDEAS.length)];
-      els.customDesc.value = idea;
-      state.customDesc = idea;
-      els.descCount.textContent = `${idea.length} / 60`;
-      if (state.ip) {
-        state.ip.custom = idea;
-        els.ipCustomQuote.textContent = `“${idea}”`;
-        els.ipCustomQuote.hidden = false;
-      }
+      const idea = randomDescriptionForEntity();
+      if (!state.entity) toast('先选一个类型，随机描述会更贴合');
+      else toast(`已换成「${entityById(state.entity).name}」的随机描述`);
+      if (!idea) return;
     });
 
-    els.generateIpBtn.addEventListener('click', () => generateIp(false));
-    els.regenerateIpBtn.addEventListener('click', () => generateIp(true));
+    els.generateIpBtn.addEventListener('click', handleGenerateIp);
+    els.regenerateIpBtn.addEventListener('click', handleRegenerateIp);
+
+    if (els.ipCandidateGrid) {
+      els.ipCandidateGrid.addEventListener('click', (event) => {
+        const card = event.target.closest('[data-ai-candidate]');
+        if (!card || ipAiState.busy) return;
+        selectAiIpCandidate(Number(card.dataset.aiCandidate));
+      });
+    }
+    if (els.confirmIpCandidate) {
+      els.confirmIpCandidate.addEventListener('click', confirmAiIpCandidate);
+    }
+    if (els.regenerateIpCandidates) {
+      els.regenerateIpCandidates.addEventListener('click', () => {
+        if (ipAiState.busy) return;
+        generateAiIpCandidates();
+      });
+    }
+    if (els.optimizeIpCandidate) {
+      els.optimizeIpCandidate.addEventListener('click', () => {
+        if (ipAiState.selected < 0 || ipAiState.busy) return;
+        if (els.ipOptimizeForm) {
+          els.ipOptimizeForm.hidden = false;
+          if (els.ipOptimizePrompt) els.ipOptimizePrompt.focus();
+        }
+      });
+    }
+    if (els.ipOptimizeCancel) {
+      els.ipOptimizeCancel.addEventListener('click', () => {
+        if (els.ipOptimizeForm) els.ipOptimizeForm.hidden = true;
+      });
+    }
+    if (els.ipOptimizeForm) {
+      els.ipOptimizeForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (ipAiState.selected < 0 || ipAiState.busy) return;
+        const refine = (els.ipOptimizePrompt.value || '').trim();
+        if (!refine) {
+          toast('先写一句想改的地方');
+          return;
+        }
+        const candidate = ipAiState.candidates[ipAiState.selected];
+        if (!candidate) return;
+        els.ipOptimizeForm.hidden = true;
+        try {
+          const reference = await fetchImageDataUrl(candidate.url);
+          await generateAiIpCandidates({ reference, refine });
+        } catch (error) {
+          toast(`参考图读取失败：${error.message || '再试一次'}`);
+        }
+      });
+    }
+    if (els.aiIpName) {
+      els.aiIpName.addEventListener('input', () => {
+        if (!state.ip || state.ip.base !== 'ai') return;
+        const oldDefault = `${state.ip.name}的日常`;
+        const name = els.aiIpName.value.trim() || '新朋友';
+        state.ip.name = name;
+        if (state.ip.aiCharacter) {
+          state.ip.aiCharacter.name = name;
+          state.ip.aiCharacter.title = `${name} · AI 原创`;
+        }
+        els.ipName.textContent = name;
+        if (!state.packName || state.packName === oldDefault) {
+          state.packName = `${name}的日常`;
+          if (els.packName) els.packName.value = state.packName;
+          if (els.comboPackName) els.comboPackName.value = state.packName;
+        }
+        updateCover();
+        markPackStale();
+      });
+    }
 
     els.renameIpBtn.addEventListener('click', () => {
       if (!state.ip || isBusy()) return;
+      if (state.ip.base === 'ai' && els.aiIpName) {
+        els.aiIpName.focus();
+        els.aiIpName.select();
+        return;
+      }
       const oldDefault = `${state.ip.name}的日常`;
       state.ip.name = pickName(state.ip.base);
       if (!state.packName || state.packName === oldDefault) {
@@ -1782,6 +3626,109 @@
       syncUi();
       toast(state.mode === 'static' ? '静态表情包，轻量好上架' : '动态表情包，会动更抓人');
     });
+
+    if (els.comboBuilder) {
+      els.comboBuilder.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-combo-kind]');
+        if (chip) {
+          const kind = chip.dataset.comboKind;
+          const value = chip.dataset.comboValue;
+          const key = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
+          state[key] = state[key] === value ? '' : value;
+          renderComboChips();
+          renderComboSelection();
+          return;
+        }
+        const add = event.target.closest('[data-combo-add]');
+        if (add) {
+          const kind = add.dataset.comboAdd;
+          const form = els.comboBuilder.querySelector(`[data-combo-custom="${kind}"]`);
+          if (form) {
+            form.hidden = false;
+            const input = form.querySelector('input');
+            if (input) input.focus();
+          }
+          return;
+        }
+        const cancel = event.target.closest('[data-combo-cancel]');
+        if (cancel) {
+          const form = cancel.closest('.combo-custom');
+          if (form) form.hidden = true;
+        }
+      });
+
+      els.comboBuilder.addEventListener('submit', (event) => {
+        const form = event.target.closest('[data-combo-custom]');
+        if (!form) return;
+        event.preventDefault();
+        const kind = form.dataset.comboCustom;
+        const input = form.querySelector('input');
+        const value = (input && input.value || '').trim();
+        if (!value) {
+          toast('先写一个自定义词');
+          return;
+        }
+        const customKey = kind === 'emotion' ? 'customComboEmotions' : kind === 'action' ? 'customComboActions' : 'customComboCaptions';
+        const stateKey = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
+        if (!comboOptions(kind).includes(value)) state[customKey].push(value);
+        state[stateKey] = value;
+        if (input) input.value = '';
+        form.hidden = true;
+        renderComboChips();
+        renderComboSelection();
+      });
+    }
+
+    if (els.addComboBtn) els.addComboBtn.addEventListener('click', addCombo);
+
+    if (els.comboList) {
+      els.comboList.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-remove-combo]');
+        if (!remove) return;
+        removeCombo(Number(remove.dataset.removeCombo));
+      });
+    }
+
+    if (els.comboPackName) {
+      els.comboPackName.addEventListener('input', () => {
+        state.packName = els.comboPackName.value;
+        if (els.packName) els.packName.value = state.packName;
+        updateCover();
+        markPackStale();
+      });
+    }
+
+    if (els.comboOutputSize) {
+      els.comboOutputSize.addEventListener('change', () => {
+        state.outputSize = Number(els.comboOutputSize.value) || 240;
+        if (els.outputSize) els.outputSize.value = String(state.outputSize);
+        updatePackUi();
+        markPackStale();
+      });
+    }
+
+    if (els.comboPrev) {
+      els.comboPrev.addEventListener('click', () => scrollToStep('mode'));
+    }
+
+    if (els.comboNext) {
+      els.comboNext.addEventListener('click', () => {
+        if (els.comboNext.disabled || state.generatingPack) return;
+        if (!state.mode) {
+          toast('先选静态或动态');
+          return;
+        }
+        if (!state.combos.length) {
+          toast('先添加至少一个表情组合');
+          return;
+        }
+        if (state.result && !state.result.stale) {
+          els.packResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        generatePack();
+      });
+    }
 
     els.packName.addEventListener('input', () => {
       state.packName = els.packName.value;
@@ -1831,6 +3778,40 @@
       });
     });
 
+    if (els.generateVideoBtn) els.generateVideoBtn.addEventListener('click', generateVideo);
+    if (els.resetVideoPromptBtn) {
+      els.resetVideoPromptBtn.addEventListener('click', () => {
+        if (videoBusy()) return;
+        videoState.promptTouched = false;
+        els.aiVideoPrompt.value = defaultVideoPrompt();
+        toast('已按当前主题、风格和性格重写镜头描述');
+      });
+    }
+    if (els.aiVideoPrompt) {
+      els.aiVideoPrompt.addEventListener('input', () => {
+        videoState.promptTouched = true;
+      });
+    }
+    if (els.downloadVideoBtn) els.downloadVideoBtn.addEventListener('click', downloadVideo);
+
+    if (els.generateImageBtn) els.generateImageBtn.addEventListener('click', generateImage);
+    if (els.resetImagePromptBtn) {
+      els.resetImagePromptBtn.addEventListener('click', () => {
+        if (imageBusy()) return;
+        imageState.promptTouched = false;
+        els.aiImagePrompt.value = defaultImagePrompt();
+        toast('已按当前 IP、主题和风格重写画面描述');
+      });
+    }
+    if (els.aiImagePrompt) {
+      els.aiImagePrompt.addEventListener('input', () => {
+        imageState.promptTouched = true;
+      });
+    }
+    if (els.downloadImageBtn) els.downloadImageBtn.addEventListener('click', downloadImage);
+    if (els.useImageAsFrameBtn) els.useImageAsFrameBtn.addEventListener('click', useImageAsFrame);
+    if (els.clearVideoFrameBtn) els.clearVideoFrameBtn.addEventListener('click', clearVideoFrame);
+
     document.addEventListener('keydown', (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.key !== 'Enter') return;
       if (state.ip && state.mode) {
@@ -1838,7 +3819,7 @@
         generatePack();
       } else if (readyForIp() && !state.ip) {
         event.preventDefault();
-        generateIp(false);
+        handleGenerateIp();
       }
     });
   }
@@ -1870,13 +3851,18 @@
     renderStyles();
     renderPersonalities();
     renderEntities();
+    renderComboChips();
+    renderComboSelection();
     els.packCaptions.value = state.captions;
+    if (els.comboOutputSize) els.comboOutputSize.value = String(state.outputSize);
     els.packAmount.value = String(state.count);
     els.outputSize.value = String(state.outputSize);
-    els.descCount.textContent = '0 / 60';
+    els.descCount.textContent = '0 / 120';
     syncUi();
     bindEvents();
     applyDeepLink();
+    loadVideoConfig();
+    loadImageConfig();
   }
 
   init();

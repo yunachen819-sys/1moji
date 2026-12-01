@@ -32,14 +32,15 @@ echo ""
 
 # 端口已经有人在跑时，直接复用
 if lsof -nP -iTCP:${PORT} -sTCP:LISTEN >/dev/null 2>&1; then
-  if curl -s -o /dev/null "${LOCAL_URL}"; then
+  if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/video/config"; then
     echo "1moji 已经在 ${PORT} 端口运行。"
     echo "直接把内网链接发给同一网络里的设备即可。"
     echo ""
     open "${LOCAL_URL}"
     exit 0
   fi
-  echo "端口 ${PORT} 已被其他程序占用，请先关闭它再试。"
+  echo "端口 ${PORT} 被另一个静态服务器占用（不是 server.py），AI 短片用不了。"
+  echo "请先关掉它，再重新运行 start-lan.command。"
   read -r "?按回车退出…"
   exit 1
 fi
@@ -49,7 +50,7 @@ echo "手机 / 同事必须和这台 Mac 在同一个 Wi-Fi 或局域网。"
 echo "如果对方打不开，检查 macOS 防火墙或路由器的设备隔离。"
 echo ""
 
-python3 -m http.server "${PORT}" --bind 0.0.0.0 >/tmp/1moji-site-lan.log 2>&1 &
+python3 server.py --port "${PORT}" --bind 0.0.0.0 >/tmp/1moji-site-lan.log 2>&1 &
 SERVER_PID=$!
 
 for _ in 1 2 3 4 5 6 7 8 9 10; do

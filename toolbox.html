@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130-12">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-26">
 </head>
 <body data-page="toolbox">
   <a class="skip-link" href="#spec-board">跳到规格速查</a>
@@ -28,6 +28,14 @@
       <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
 
       <nav class="nav" aria-label="主导航">
+        <a class="nav-item" href="index.html">
+          <span class="nav-icon tint-pink" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          </span>
+          <span class="nav-text"><b>首页</b><small>作品集与灵感</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
         <a class="nav-item" href="studio.html">
           <span class="nav-icon tint-yellow" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
@@ -44,20 +52,13 @@
           <span class="nav-arrow" aria-hidden="true">→</span>
         </a>
 
-        <div class="nav-group">
-          <a class="nav-main" href="index.html">
-            <span class="nav-icon tint-pink" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
-            </span>
-            <span class="nav-text"><b>作品集</b><small>历史与生成保存</small></span>
-            <span class="nav-count" aria-hidden="true">24</span>
-          </a>
-          <div class="subnav" aria-label="作品集分类">
-            <a href="index.html#library">全部作品</a>
-            <a href="index.html#history">浏览历史</a>
-            <a href="index.html#saved">生成保存</a>
-          </div>
-        </div>
+        <a class="nav-item" href="creations.html">
+          <span class="nav-icon tint-mint" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+          </span>
+          <span class="nav-text"><b>我的创作</b><small>生成保存与浏览历史</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
       </nav>
 
       <div class="sidebar-note">
@@ -89,7 +90,7 @@
         <div class="topbar-right">
           <a class="studio-back" href="index.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
-            回到作品集
+            回到首页
           </a>
         </div>
       </header>
@@ -269,9 +270,9 @@
               <span class="footer-tagline">把尺寸和格式，留在工具箱里。</span>
             </div>
             <div class="footer-links">
-              <a href="index.html">作品集</a>
+              <a href="index.html">首页</a>
               <a href="studio.html">表情包生成</a>
-              <a href="index.html#saved">生成保存</a>
+              <a href="creations.html">我的创作</a>
               <span>© 2026 江梦晨 × 陈羽萱</span>
             </div>
           </div>
@@ -284,5 +285,6 @@
     </main>
   </div>
 
+  <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

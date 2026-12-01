@@ -184,7 +184,7 @@
     if (!saved.length) {
       setEmpty({
         title: "还没有保存过表情",
-        text: "在生成工作台捏好一枚，点“存进作品集”，它就会乖乖躺在这里。",
+        text: "在生成工作台捏好一枚，点“存进我的创作”，它就会乖乖躺在这里。",
         action: "studio",
         actionLabel: "去生成一枚",
         actionHref: "studio.html",
@@ -203,7 +203,7 @@
     if (state.tab === "works") {
       els.count.textContent = `0${DATA.order.length} 套 · ${DATA.totalStickers} 枚`;
       els.worksTools.hidden = false;
-      els.recordTools.hidden = true;
+      if (els.recordTools) els.recordTools.hidden = true;
     } else if (state.tab === "history") {
       els.count.textContent = `${history.length} 条浏览记录`;
       els.worksTools.hidden = true;
@@ -218,11 +218,13 @@
       els.clearRecord.textContent = "清空生成保存";
     }
 
-    if (saved.length) {
-      els.savedTabCount.hidden = false;
-      els.savedTabCount.textContent = String(saved.length);
-    } else {
-      els.savedTabCount.hidden = true;
+    if (els.savedTabCount) {
+      if (saved.length) {
+        els.savedTabCount.hidden = false;
+        els.savedTabCount.textContent = String(saved.length);
+      } else {
+        els.savedTabCount.hidden = true;
+      }
     }
   }
 
@@ -307,109 +309,339 @@
   const reel = {
     index: 0,
     playing: true,
-    video: $("#reelVideo"),
-    dots: $("#reelDots"),
-    title: $("#reelTitle"),
-    tag: $("#reelTag"),
-    counter: $("#reelIndex"),
+    muted: true,
+    cards: [],
+    dots: [],
+    stack: $("#reelStack"),
     toggle: $("#reelToggle"),
     icon: $("#reelToggleIcon"),
     sound: $("#reelSound"),
-    sticker: $("#heroSticker"),
+    counter: $("#reelIndex"),
+    dotsBox: $("#reelDots"),
+    suppressClickUntil: 0,
   };
 
   function setReelIcon(playing) {
-    if (!reel.icon) return;
+    if (!reel.icon || !reel.toggle) return;
     reel.icon.innerHTML = playing
       ? '<path d="M8 5v14M16 5v14"/>'
       : '<path d="M8 5l11 7-11 7V5Z"/>';
-    reel.toggle.setAttribute("aria-label", playing ? "暂停短片" : "播放短片");
-    reel.sticker.setAttribute("aria-label", playing ? "暂停短片" : "播放短片");
+    reel.toggle.setAttribute("aria-label", playing ? "暂停循环" : "播放循环");
   }
 
-  function updateReelUI(index) {
-    const clip = DATA.clips[index];
-    if (!clip) return;
-    reel.title.textContent = clip.title;
-    reel.tag.textContent = clip.tag;
-    reel.counter.textContent = `REEL ${String(index + 1).padStart(2, "0")} / 08`;
-    reel.dots.querySelectorAll("button").forEach((dot, dotIndex) => {
+  function clipsFor(char) {
+    if (char.id === "maodan") {
+      return DATA.clips.map((clip, index) => {
+        const sticker = char.stickers.find((item) => item.id === clip.sticker) || char.stickers[0];
+        return {
+          label: clip.title.split(" · ").slice(1).join(" · "),
+          tag: clip.tag,
+          src: `assets/video/${String(index + 1).padStart(2, "0")}.mp4`,
+          poster: sticker.src,
+        };
+      });
+    }
+    return char.stickers.map((sticker, index) => ({
+      label: sticker.label,
+      tag: `#${sticker.moods[0]}`,
+      src: `assets/video/${char.id}/${String(index + 1).padStart(2, "0")}.mp4`,
+      poster: sticker.src,
+    }));
+  }
+
+  function createReelCard(char) {
+    const clips = clipsFor(char);
+    const first = clips[0];
+    const card = document.createElement("article");
+    card.className = `reel-card reel-card--${char.id}`;
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `把${char.name}转到最前面`);
+    card.style.setProperty("--reel-bg", char.theme);
+    card.innerHTML = `
+      <span class="tape" aria-hidden="true"></span>
+      <div class="reel-card-head">
+        <span class="reel-card-name">${char.name}</span>
+        <span class="reel-card-live">● LIVE</span>
+      </div>
+      <div class="reel-card-frame">
+        <video class="reel-card-video" muted playsinline preload="auto" poster="${first.poster}" aria-label="${char.name}表情短片"></video>
+        <video class="reel-card-video" muted playsinline preload="auto" poster="${first.poster}" aria-label="${char.name}表情短片"></video>
+        <span class="reel-card-no">01</span>
+      </div>
+      <div class="reel-card-caption">
+        <span class="reel-card-label">${first.label}</span>
+        <span class="reel-card-tag">${first.tag}</span>
+      </div>
+      <div class="reel-card-clips" role="tablist" aria-label="选择${char.name}短片"></div>
+      <div class="reel-card-foot">
+        <span>${char.latin} · ${char.no}</span>
+        <span>${char.count} 枚</span>
+      </div>`;
+    return {
+      char,
+      el: card,
+      clips,
+      clipIndex: 0,
+      layers: Array.from(card.querySelectorAll(".reel-card-video")),
+      video: null,
+      visibleIndex: 0,
+      loadToken: 0,
+      caption: card.querySelector(".reel-card-label"),
+      tag: card.querySelector(".reel-card-tag"),
+      cardNo: card.querySelector(".reel-card-no"),
+      clipDots: [],
+      clipsBox: card.querySelector(".reel-card-clips"),
+    };
+  }
+
+  function updateCardPositions() {
+    const total = reel.cards.length;
+    if (!total) return;
+    reel.cards.forEach((entry, index) => {
+      entry.el.classList.remove("is-active", "is-left", "is-right");
+      if (index === reel.index) entry.el.classList.add("is-active");
+      else if (index === (reel.index + total - 1) % total) entry.el.classList.add("is-left");
+      else entry.el.classList.add("is-right");
+    });
+    reel.dots.forEach((dot, index) => {
+      dot.classList.toggle("is-active", index === reel.index);
+      dot.setAttribute("aria-selected", index === reel.index ? "true" : "false");
+    });
+    if (reel.counter) {
+      const current = reel.cards[reel.index];
+      reel.counter.textContent = `NOW SHOWING · 0${reel.index + 1} / 0${total}`;
+      if (current) reel.counter.setAttribute("aria-label", `当前：${current.char.name}`);
+    }
+  }
+
+  function updateClipUI(entry, clip, index) {
+    if (entry.caption) entry.caption.textContent = clip.label;
+    if (entry.tag) entry.tag.textContent = clip.tag;
+    if (entry.cardNo) entry.cardNo.textContent = String(index + 1).padStart(2, "0");
+    entry.clipDots.forEach((dot, dotIndex) => {
       dot.classList.toggle("is-active", dotIndex === index);
       dot.setAttribute("aria-selected", dotIndex === index ? "true" : "false");
     });
   }
 
-  function loadClip(index, autoplay = true) {
-    const clip = DATA.clips[index];
-    if (!clip || !reel.video) return;
-    reel.index = index;
-    const sticker = DATA.characters.maodan.stickers.find((s) => s.id === clip.sticker);
-    if (sticker) reel.video.poster = sticker.src;
-    reel.video.src = `assets/video/${String(index + 1).padStart(2, "0")}.mp4`;
-    reel.video.load();
-    updateReelUI(index);
-    if (autoplay) {
-      reel.video.play().then(() => {
-        reel.playing = true;
-        setReelIcon(true);
-      }).catch(() => {
-        reel.playing = false;
-        setReelIcon(false);
+  function syncAudio() {
+    reel.cards.forEach((entry, index) => {
+      entry.layers.forEach((layer) => {
+        layer.muted = true;
       });
-    }
+      if (!reel.muted && index === reel.index && entry.video) {
+        entry.video.muted = false;
+      }
+    });
   }
 
-  function nextClip() {
-    loadClip((reel.index + 1) % DATA.clips.length, true);
+  function showCardLayer(entry, next, current, nextIndex) {
+    next.classList.add("is-visible");
+    if (current && current !== next) {
+      current.classList.remove("is-visible");
+      setTimeout(() => {
+        if (entry.video !== current) current.pause();
+      }, 420);
+    }
+    entry.video = next;
+    entry.visibleIndex = nextIndex;
+    syncAudio();
+  }
+
+  function loadCardClip(entry, index, autoplay = true) {
+    const clip = entry.clips[index];
+    if (!clip) return;
+    entry.clipIndex = index;
+    const current = entry.video;
+    const nextIndex = current ? 1 - entry.visibleIndex : 0;
+    const next = entry.layers[nextIndex];
+    if (!next) return;
+    const token = ++entry.loadToken;
+    const active = reel.cards[reel.index] === entry;
+
+    next.classList.remove("is-visible");
+    next.muted = true;
+    next.poster = clip.poster;
+    next.src = clip.src;
+    next.load();
+    updateClipUI(entry, clip, index);
+
+    const reveal = () => {
+      if (token !== entry.loadToken) return;
+      if (autoplay && reel.playing && active) {
+        next.play().then(() => {
+          if (token !== entry.loadToken) return;
+          showCardLayer(entry, next, current, nextIndex);
+        }).catch(() => {
+          if (token !== entry.loadToken) return;
+          showCardLayer(entry, next, current, nextIndex);
+        });
+      } else {
+        showCardLayer(entry, next, current, nextIndex);
+      }
+    };
+
+    next.addEventListener("canplay", reveal, { once: true });
+  }
+
+  function activateCard(index, { clipIndex = 0, play = true } = {}) {
+    const total = reel.cards.length;
+    if (!total) return;
+    const old = reel.cards[reel.index];
+    if (old) {
+      old.loadToken += 1;
+      old.layers.forEach((layer) => layer.pause());
+    }
+    reel.index = (index + total) % total;
+    updateCardPositions();
+    syncAudio();
+    const entry = reel.cards[reel.index];
+    if (!entry) return;
+    loadCardClip(entry, clipIndex, Boolean(play && reel.playing));
+  }
+
+  function switchCharacter(delta) {
+    const total = reel.cards.length;
+    if (!total) return;
+    activateCard((reel.index + delta + total) % total, { clipIndex: 0, play: reel.playing });
   }
 
   function toggleReel() {
-    if (!reel.video || !reel.video.src) return;
-    if (reel.video.paused) {
-      reel.video.play().then(() => {
-        reel.playing = true;
-        setReelIcon(true);
-      }).catch(() => {});
-    } else {
-      reel.video.pause();
+    if (!reel.cards.length) return;
+    const entry = reel.cards[reel.index];
+    if (reel.playing) {
       reel.playing = false;
       setReelIcon(false);
+      entry.layers.forEach((layer) => layer.pause());
+    } else {
+      reel.playing = true;
+      setReelIcon(true);
+      if (!entry.video) {
+        loadCardClip(entry, entry.clipIndex, true);
+      } else if (entry.video.ended) {
+        loadCardClip(entry, 0, true);
+      } else {
+        entry.video.play().catch(() => {});
+      }
+      syncAudio();
     }
   }
 
   function initReel() {
-    if (!reel.video) return;
-    DATA.clips.forEach((clip, index) => {
+    if (!reel.stack) return;
+
+    DATA.order.forEach((id) => {
+      const char = DATA.characters[id];
+      if (!char) return;
+      const entry = createReelCard(char);
+      const cardIndex = reel.cards.length;
+      reel.cards.push(entry);
+      reel.stack.appendChild(entry.el);
+
+      entry.layers.forEach((layer) => {
+        layer.addEventListener("ended", () => {
+          if (layer !== entry.video) return;
+          if (reel.cards[reel.index] !== entry || !reel.playing) return;
+          if (entry.clipIndex < entry.clips.length - 1) {
+            loadCardClip(entry, entry.clipIndex + 1, true);
+          } else {
+            activateCard(reel.index + 1, { clipIndex: 0, play: true });
+          }
+        });
+      });
+
+      entry.el.addEventListener("click", () => {
+        if (Date.now() < reel.suppressClickUntil) return;
+        if (cardIndex === reel.index) return;
+        activateCard(cardIndex, { clipIndex: 0, play: reel.playing });
+      });
+      entry.el.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (cardIndex !== reel.index) activateCard(cardIndex, { clipIndex: 0, play: reel.playing });
+        }
+      });
+
+      entry.clips.forEach((clip, clipIndex) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.setAttribute("role", "tab");
+        dot.setAttribute("aria-label", `播放第 ${clipIndex + 1} 段：${entry.char.name} · ${clip.label}`);
+        dot.addEventListener("click", (event) => {
+          event.stopPropagation();
+          activateCard(cardIndex, { clipIndex, play: reel.playing });
+        });
+        entry.clipsBox.appendChild(dot);
+        entry.clipDots.push(dot);
+      });
+
       const dot = document.createElement("button");
       dot.type = "button";
       dot.setAttribute("role", "tab");
-      dot.setAttribute("aria-label", `播放第 ${index + 1} 段：${clip.title}`);
-      if (index === 0) dot.classList.add("is-active");
-      dot.addEventListener("click", () => loadClip(index, true));
-      reel.dots.appendChild(dot);
+      dot.setAttribute("aria-label", `切换到${char.name}`);
+      dot.addEventListener("click", () => activateCard(cardIndex, { clipIndex: 0, play: reel.playing }));
+      reel.dotsBox.appendChild(dot);
+      reel.dots.push(dot);
     });
-    reel.video.addEventListener("ended", nextClip);
-    reel.video.addEventListener("play", () => {
-      reel.playing = true;
-      setReelIcon(true);
-    });
-    reel.video.addEventListener("pause", () => {
-      reel.playing = false;
-      setReelIcon(false);
-    });
-    reel.video.addEventListener("error", () => {
-      // Keep the poster visible if a clip cannot be decoded.
-      reel.video.controls = false;
-    });
+
     reel.toggle.addEventListener("click", toggleReel);
-    reel.sticker.addEventListener("click", toggleReel);
-    reel.sound.addEventListener("click", () => {
-      reel.video.muted = !reel.video.muted;
-      reel.sound.setAttribute("aria-label", reel.video.muted ? "打开声音" : "关闭声音");
-      reel.sound.style.background = reel.video.muted ? "" : "var(--yellow)";
-      M.toast(reel.video.muted ? "短片已静音" : "短片声音已打开");
+    if (reel.sound) {
+      reel.sound.addEventListener("click", () => {
+        reel.muted = !reel.muted;
+        syncAudio();
+        reel.sound.setAttribute("aria-label", reel.muted ? "打开声音" : "关闭声音");
+        reel.sound.classList.toggle("is-on", !reel.muted);
+        M.toast(reel.muted ? "短片已静音" : "短片声音已打开");
+      });
+    }
+
+    // horizontal swipe on the stack switches character packs
+    let swipe = null;
+    reel.stack.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target.closest("button, a, input, textarea, select")) return;
+      swipe = { x: event.clientX, y: event.clientY, at: Date.now() };
     });
-    loadClip(0, true);
+    window.addEventListener("pointerup", (event) => {
+      if (!swipe) return;
+      const start = swipe;
+      swipe = null;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Date.now() - start.at > 900) return;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      reel.suppressClickUntil = Date.now() + 350;
+      switchCharacter(dx < 0 ? 1 : -1);
+    });
+    window.addEventListener("pointercancel", () => {
+      swipe = null;
+    });
+    reel.stack.addEventListener("click", (event) => {
+      if (Date.now() < reel.suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+    window.addEventListener("keydown", (event) => {
+      const tag = (event.target && event.target.tagName) || "";
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        switchCharacter(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        switchCharacter(1);
+      }
+    });
+
+    updateCardPositions();
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    reel.playing = !reduceMotion;
+    setReelIcon(reel.playing);
+    reel.cards.forEach((entry, index) => {
+      loadCardClip(entry, 0, index === reel.index && reel.playing);
+    });
   }
 
   /* ---------------- events ---------------- */
@@ -478,7 +710,7 @@
     });
 
     // clear records
-    els.clearRecord.addEventListener("click", () => {
+    if (els.clearRecord) els.clearRecord.addEventListener("click", () => {
       if (state.tab === "history") {
         if (!M.getHistory().length) return;
         if (!window.confirm("清空全部浏览历史？")) return;
@@ -507,14 +739,10 @@
       openWork(id);
     });
 
-    // hash shortcuts
-    if (window.location.hash === "#saved") {
-      setTab("saved", { scroll: false });
-      setTimeout(() => document.getElementById("library").scrollIntoView({ behavior: "smooth", block: "start" }), 160);
-    }
-    if (window.location.hash === "#history") {
-      setTab("history", { scroll: false });
-      setTimeout(() => document.getElementById("library").scrollIntoView({ behavior: "smooth", block: "start" }), 160);
+    // old saved/history anchors now live on the dedicated creations page
+    if (window.location.hash === "#saved" || window.location.hash === "#history") {
+      window.location.replace(`creations.html${window.location.hash}`);
+      return;
     }
     if (window.location.hash === "#library") {
       setTimeout(() => document.getElementById("library").scrollIntoView({ behavior: "smooth", block: "start" }), 160);

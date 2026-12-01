@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的创作 · 1moji</title>
+  <meta name="description" content="1moji 我的创作：集中查看你生成保存的表情包和浏览历史，和公开展示的作品集分开。">
+  <meta name="theme-color" content="#f4eedf">
+  <meta property="og:title" content="我的创作 · 1moji">
+  <meta property="og:description" content="你自己生成保存的表情包，和公开展示的作品分开收好。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/covers/maodan.webp">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-26">
+</head>
+<body data-page="creations">
+  <a class="skip-link" href="#savedPanel">跳到我的创作</a>
+
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边导航">
+      <a class="brand" href="index.html" aria-label="1moji 首页">
+        <span class="brand-mark" aria-hidden="true">1</span>
+        <span class="brand-word">moji<em>表情包制造所</em></span>
+      </a>
+
+      <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
+
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item" href="index.html">
+          <span class="nav-icon tint-pink" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          </span>
+          <span class="nav-text"><b>首页</b><small>作品集与灵感</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="nav-item" href="studio.html">
+          <span class="nav-icon tint-yellow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
+          </span>
+          <span class="nav-text"><b>表情包生成</b><small>把灵感变成表情</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="nav-item" href="toolbox.html">
+          <span class="nav-icon tint-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 4.9L4 16.5V20h3.5l5.1-5.1a4 4 0 0 0 4.9-5.4l-2.6 2.6-2-2 2.6-2.6Z"/><path d="M6.8 17.2h.01"/></svg>
+          </span>
+          <span class="nav-text"><b>工具箱</b><small>6 项上架规格速查</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="nav-item is-current" href="creations.html" aria-current="page">
+          <span class="nav-icon tint-mint" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>
+          </span>
+          <span class="nav-text"><b>我的创作</b><small>生成保存与浏览历史</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="tape" aria-hidden="true"></span>
+        <p class="note-kicker">我的创作</p>
+        <p class="note-quote">“自己捏的，<br>才是最好的。”</p>
+        <span class="note-sign">— 1moji</span>
+      </div>
+
+      <div class="sidebar-foot">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>本地保存 · 不上传</span>
+        <span class="foot-year">© 2026</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <a class="mobile-brand" href="index.html" aria-label="1moji 首页">
+          <span class="brand-mark" aria-hidden="true">1</span>moji
+        </a>
+        <div class="crumb">
+          <span class="crumb-dot" aria-hidden="true"></span>
+          <span>首页</span>
+          <span class="slash">/</span>
+          <span class="current">我的创作</span>
+          <span class="en">MY CREATIONS</span>
+        </div>
+        <div class="topbar-right">
+          <a class="studio-back" href="index.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
+            回到首页
+          </a>
+        </div>
+      </header>
+
+      <div class="creations-wrap">
+        <header class="creations-head">
+          <div>
+            <p class="section-kicker">MY CREATIONS · 只属于你</p>
+            <h1>我的创作</h1>
+            <p class="creations-lede">这里只放你自己生成和保存的表情包，和公开展示的作品集分开。数据只保存在当前浏览器。</p>
+          </div>
+          <div class="creations-stats" aria-label="创作统计">
+            <div class="creations-stat"><span>生成保存</span><b id="savedCount">0</b></div>
+            <div class="creations-stat"><span>浏览历史</span><b id="historyCount">0</b></div>
+          </div>
+        </header>
+
+        <div class="creations-bar">
+          <div class="tabs" role="tablist" aria-label="我的创作分类">
+            <button class="tab is-active" type="button" role="tab" aria-selected="true" data-creations-tab="saved">
+              生成保存
+              <span class="tab-count" id="savedBadge" hidden>0</span>
+            </button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-creations-tab="history">
+              浏览历史
+              <span class="tab-count" id="historyBadge" hidden>0</span>
+            </button>
+          </div>
+          <button class="text-btn" type="button" id="clearCreations">清空当前列表</button>
+        </div>
+
+        <section class="creations-panel" id="savedPanel" aria-labelledby="savedTitle">
+          <h2 class="sr-only" id="savedTitle">生成保存</h2>
+          <div class="works-grid" id="savedGrid" aria-live="polite"></div>
+          <div class="creations-empty" id="savedEmpty" hidden>
+            <img src="assets/img/stickers/maodan/nervous.png" alt="">
+            <div>
+              <h3>还没有保存过表情</h3>
+              <p>去生成工作台捏好一套，点「存进我的创作」，它就会躺在这里。</p>
+              <a class="btn btn--yellow" href="studio.html">去生成一套</a>
+            </div>
+          </div>
+        </section>
+
+        <section class="creations-panel" id="historyPanel" aria-labelledby="historyTitle" hidden>
+          <h2 class="sr-only" id="historyTitle">浏览历史</h2>
+          <div class="history-list" id="historyList" aria-live="polite"></div>
+          <div class="creations-empty" id="historyEmpty" hidden>
+            <img src="assets/img/stickers/maodan/sleep.png" alt="">
+            <div>
+              <h3>还没有浏览记录</h3>
+              <p>回到首页点开任意一套作品，它就会自动出现在这里。</p>
+              <a class="btn btn--yellow" href="index.html#library">去逛逛作品集</a>
+            </div>
+          </div>
+        </section>
+
+        <div class="creations-cta">
+          <div>
+            <p class="section-kicker">KEEP MAKING · 继续捏</p>
+            <h2>想再做一个新的？</h2>
+            <p>主题、风格、性格、IP 形象，一页配完整套表情。</p>
+          </div>
+          <a class="btn btn--ink" href="studio.html">
+            去生成
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+
+        <footer class="footer">
+          <div class="footer-top">
+            <div class="footer-brand">
+              <span class="brand-mark" aria-hidden="true">1</span>
+              1moji
+              <span class="footer-tagline">自己捏的，才是最好的。</span>
+            </div>
+            <div class="footer-links">
+              <a href="index.html">首页</a>
+              <a href="studio.html">表情包生成</a>
+              <a href="toolbox.html">工具箱</a>
+              <a href="creations.html">我的创作</a>
+              <span>© 2026 江梦晨 × 陈羽萱</span>
+            </div>
+          </div>
+          <div class="footer-bottom">
+            <p>生成保存与浏览历史只保存在当前浏览器 localStorage，不会上传服务器</p>
+            <p class="footer-demo">换浏览器、清理站点数据或使用无痕模式后，记录不会跟随。</p>
+          </div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/data.js" defer></script>
+  <script src="assets/js/common.js" defer></script>
+  <script src="assets/js/creations.js?v=20261130-1" defer></script>
+  <script src="assets/js/nav.js?v=20261130-2" defer></script>
+</body>
+</html>

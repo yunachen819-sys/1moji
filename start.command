@@ -9,17 +9,23 @@ PORT=8787
 URL="http://127.0.0.1:${PORT}/index.html"
 
 if lsof -nP -iTCP:${PORT} -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "1moji 已经在 ${URL} 运行，正在打开浏览器…"
-  open "${URL}"
-  exit 0
+  if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/video/config"; then
+    echo "1moji 已经在 ${URL} 运行，正在打开浏览器…"
+    open "${URL}"
+    exit 0
+  fi
+  echo "端口 ${PORT} 被另一个静态服务器占用（不是 server.py），AI 短片用不了。"
+  echo "请先在那个终端按 Ctrl+C 关掉它，再重新运行 start.command。"
+  read -r "?按回车退出…"
+  exit 1
 fi
 
-echo "正在启动 1moji 本地预览…"
+echo "正在启动 1moji 本地预览（含 AI 短片代理）…"
 echo "地址：${URL}"
 echo "关闭这个终端窗口或按 Ctrl+C 即可停止。"
 echo ""
 
-python3 -m http.server "${PORT}" --bind 127.0.0.1 >/tmp/1moji-site.log 2>&1 &
+python3 server.py --port "${PORT}" --bind 127.0.0.1 >/tmp/1moji-site.log 2>&1 &
 SERVER_PID=$!
 
 # 等服务器热起来再打开浏览器
