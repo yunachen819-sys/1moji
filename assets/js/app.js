@@ -680,6 +680,41 @@
     window.addEventListener("touchcancel", cancelDrag);
     window.addEventListener("blur", cancelDrag);
 
+    // Trackpad / precision-wheel horizontal swipes need no mouse button press.
+    // Accumulate small deltaX values and switch once per gesture, with an
+    // inertial lock so a single trackpad swipe does not skip several cards.
+    let wheelTotal = 0;
+    let wheelLast = 0;
+    let wheelLockUntil = 0;
+    reel.stack.addEventListener("wheel", (event) => {
+      let dx = event.deltaX;
+      let dy = event.deltaY;
+      if (event.deltaMode === 1) {
+        dx *= 16;
+        dy *= 16;
+      }
+      if (Math.abs(dy) > Math.abs(dx) * 1.2) {
+        wheelTotal = 0;
+        return;
+      }
+      const now = Date.now();
+      if (now < wheelLockUntil) {
+        event.preventDefault();
+        return;
+      }
+      if (now - wheelLast > 240) wheelTotal = 0;
+      wheelLast = now;
+      wheelTotal += dx;
+      if (Math.abs(wheelTotal) >= 55) {
+        const direction = wheelTotal > 0 ? 1 : -1;
+        wheelTotal = 0;
+        wheelLockUntil = now + 650;
+        reel.suppressClickUntil = now + 350;
+        switchCharacter(direction);
+      }
+      event.preventDefault();
+    }, { passive: false });
+
     reel.stack.addEventListener("click", (event) => {
       if (Date.now() < reel.suppressClickUntil) {
         event.preventDefault();
