@@ -399,7 +399,9 @@
     const total = reel.cards.length;
     if (!total) return;
     reel.cards.forEach((entry, index) => {
-      entry.el.classList.remove("is-active", "is-left", "is-right");
+      entry.el.style.transform = "";
+      entry.el.style.transition = "";
+      entry.el.classList.remove("is-active", "is-left", "is-right", "is-dragging");
       if (index === reel.index) entry.el.classList.add("is-active");
       else if (index === (reel.index + total - 1) % total) entry.el.classList.add("is-left");
       else entry.el.classList.add("is-right");
@@ -546,7 +548,9 @@
           if (entry.clipIndex < entry.clips.length - 1) {
             loadCardClip(entry, entry.clipIndex + 1, true);
           } else {
-            activateCard(reel.index + 1, { clipIndex: 0, play: true });
+            // 当前角色的 8 段播完后留在本角色，从第一段继续；
+            // 三个角色之间只通过用户滑动 / 点击手动切换。
+            loadCardClip(entry, 0, true);
           }
         });
       });
@@ -596,27 +600,86 @@
       });
     }
 
-    // horizontal swipe on the stack switches character packs
-    let swipe = null;
-    reel.stack.addEventListener("pointerdown", (event) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      if (event.target.closest("button, a, input, textarea, select")) return;
-      swipe = { x: event.clientX, y: event.clientY, at: Date.now() };
-    });
-    window.addEventListener("pointerup", (event) => {
-      if (!swipe) return;
-      const start = swipe;
-      swipe = null;
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
-      if (Date.now() - start.at > 900) return;
-      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-      reel.suppressClickUntil = Date.now() + 350;
+    // Mouse + touch dragging. Mouse events are used deliberately instead of
+    // relying only on pointer capture, so a real desktop drag works the same way.
+    let drag = null;
+
+    function resetDraggedCard() {
+      if (!drag || !drag.entry) return;
+      drag.entry.el.style.transition = "";
+      drag.entry.el.style.transform = "";
+      drag.entry.el.classList.remove("is-dragging");
+    }
+
+    function eventPreventDefaultSafe(event) {
+      if (event && event.cancelable) event.preventDefault();
+    }
+
+    function moveDrag(x, y, event) {
+      if (!drag) return;
+      const dx = x - drag.x;
+      const dy = y - drag.y;
+      if (!drag.horizontal && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        drag.horizontal = true;
+      }
+      if (!drag.horizontal) return;
+      eventPreventDefaultSafe(event);
+      drag.dx = dx;
+      drag.dy = dy;
+      drag.entry.el.style.transform = `translate(-50%, -50%) translate(${dx * 0.48}px, -4px)`;
+    }
+
+    function endDrag(x, y) {
+      if (!drag) return;
+      const current = drag;
+      const dx = x - current.x;
+      const dy = y - current.y;
+      resetDraggedCard();
+      drag = null;
+      if (!current.horizontal) return;
+      if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+      reel.suppressClickUntil = Date.now() + 400;
       switchCharacter(dx < 0 ? 1 : -1);
+    }
+
+    function cancelDrag() {
+      resetDraggedCard();
+      drag = null;
+    }
+
+    reel.stack.addEventListener("dragstart", (event) => event.preventDefault());
+    reel.stack.addEventListener("mousedown", (event) => {
+      if (event.button !== 0) return;
+      const entry = reel.cards[reel.index];
+      if (!entry || event.target.closest("button, a, input, textarea, select")) return;
+      drag = { x: event.clientX, y: event.clientY, dx: 0, dy: 0, entry, horizontal: false };
+      entry.el.classList.add("is-dragging");
+      entry.el.style.transition = "none";
+      event.preventDefault();
     });
-    window.addEventListener("pointercancel", () => {
-      swipe = null;
+    window.addEventListener("mousemove", (event) => moveDrag(event.clientX, event.clientY, event));
+    window.addEventListener("mouseup", (event) => endDrag(event.clientX, event.clientY));
+
+    reel.stack.addEventListener("touchstart", (event) => {
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+      const entry = reel.cards[reel.index];
+      if (!entry || event.target.closest("button, a, input, textarea, select")) return;
+      drag = { x: touch.clientX, y: touch.clientY, dx: 0, dy: 0, entry, horizontal: false };
+      entry.el.classList.add("is-dragging");
+      entry.el.style.transition = "none";
+    }, { passive: true });
+    window.addEventListener("touchmove", (event) => {
+      const touch = event.changedTouches[0];
+      if (touch) moveDrag(touch.clientX, touch.clientY, event);
+    }, { passive: false });
+    window.addEventListener("touchend", (event) => {
+      const touch = event.changedTouches[0];
+      if (touch) endDrag(touch.clientX, touch.clientY);
     });
+    window.addEventListener("touchcancel", cancelDrag);
+    window.addEventListener("blur", cancelDrag);
+
     reel.stack.addEventListener("click", (event) => {
       if (Date.now() < reel.suppressClickUntil) {
         event.preventDefault();

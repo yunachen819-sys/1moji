@@ -12321,3 +12321,55 @@ dialog.work-modal[open] {
 .reel-stack-wrap {
   max-width: 100%;
 }
+
+/* slightly smaller shared typography on every page */
+@media (min-width: 1200px) {
+  body[data-page] .main {
+    zoom: 1.08;
+    margin-left: calc(232px / 1.08);
+    width: calc((100vw - 232px) / 1.08);
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1199px) {
+  body[data-page] .main {
+    zoom: 1.05;
+    margin-left: calc(232px / 1.05);
+    width: calc((100vw - 232px) / 1.05);
+  }
+}
+
+@media (min-width: 621px) and (max-width: 1024px) {
+  body[data-page] .main {
+    zoom: 1.02;
+    width: calc(100vw / 1.02);
+  }
+}
+
+@media (max-width: 620px) {
+  body[data-page] .main {
+    zoom: 1;
+    width: 100vw;
+  }
+}
+
+@media (min-width: 1025px) {
+  body[data-page] .nav-text b {
+    font-size: 13.5px;
+  }
+
+  body[data-page] .nav-text small {
+    font-size: 9.5px;
+  }
+}
+
+.reel-stack {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reel-card.is-dragging {
+  transition: none !important;
+  cursor: grabbing;
+  z-index: 8;
+}
