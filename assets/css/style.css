@@ -11931,3 +11931,393 @@ dialog.work-modal[open] {
     font-size: 11px;
   }
 }
+
+/* combo cards: each selected combination has its own direct generate box */
+.combo-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+
+.combo-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px;
+  border: 1.3px solid var(--ink);
+  border-radius: 16px 12px 17px 11px;
+  background: var(--white);
+  box-shadow: 3px 3px 0 rgba(30, 27, 22, 0.12);
+}
+
+.combo-item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 32px;
+}
+
+.combo-item-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.combo-item-generate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 174px;
+  margin-top: 12px;
+  border: 1.4px dashed var(--line-soft);
+  border-radius: 11px;
+  background: linear-gradient(145deg, #fffdf7, #fff2d8);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.16s, transform 0.16s, border-color 0.16s;
+}
+
+.combo-item-generate:hover {
+  border-color: var(--ink);
+  background: var(--yellow-soft);
+  transform: translateY(-1px);
+}
+
+.combo-item-generate:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.combo-item-generate-spark {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.combo-item-generate strong {
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 400;
+}
+
+.combo-item-generate small {
+  color: var(--muted);
+  font-family: var(--font-hand);
+  font-size: 8px;
+}
+
+.combo-chip:disabled,
+.combo-add:disabled {
+  cursor: not-allowed;
+}
+
+.combo-chip:disabled:not(.is-selected) {
+  opacity: 0.42;
+}
+
+.combo-chip.is-selected:disabled {
+  opacity: 1;
+}
+
+.combo-add:disabled {
+  opacity: 0.38;
+  box-shadow: none;
+  transform: none;
+}
+
+.combo-panel.is-locked .combo-panel-head h3::after {
+  content: '已选';
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font-family: var(--font-hand);
+  font-size: 8px;
+  font-weight: 400;
+}
+
+@media (max-width: 720px) {
+  .combo-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.combo-item {
+  align-items: stretch;
+}
+
+.combo-item-generate {
+  align-self: stretch;
+  width: 100%;
+}
+
+/* breathing room between the large workflow cards */
+.maker-flow {
+  gap: 30px;
+}
+
+.maker-step + .maker-step {
+  margin-top: 2px;
+}
+
+/* the footer arrows are icons, not large filled triangles */
+.combo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.combo-prev,
+.combo-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 17px;
+  border: 1.3px solid var(--ink);
+  border-radius: 11px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.combo-prev {
+  background: var(--white);
+}
+
+.combo-next {
+  background: #f5b18b;
+}
+
+.combo-prev svg,
+.combo-next svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.combo-prev:hover,
+.combo-next:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.combo-next:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+  box-shadow: none;
+}
+
+@media (max-width: 820px) {
+  .maker-flow {
+    gap: 23px;
+  }
+
+  .combo-foot {
+    gap: 10px;
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 620px) {
+  .combo-foot {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .combo-prev,
+  .combo-next {
+    width: 100%;
+  }
+}
+
+.combo-clear {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.combo-clear:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* larger studio typography: scale the whole work area without changing its
+   visual left edge or creating a wider page */
+@media (min-width: 1200px) {
+  body[data-page="studio"] .studio-main {
+    zoom: 1.25;
+    margin-left: calc(232px / 1.25);
+    width: calc((100vw - 232px) / 1.25);
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1199px) {
+  body[data-page="studio"] .studio-main {
+    zoom: 1.15;
+    margin-left: calc(232px / 1.15);
+    width: calc((100vw - 232px) / 1.15);
+  }
+}
+
+@media (min-width: 621px) and (max-width: 1024px) {
+  body[data-page="studio"] .studio-main {
+    zoom: 1.08;
+    width: calc(100vw / 1.08);
+  }
+}
+
+@media (max-width: 620px) {
+  body[data-page="studio"] .studio-main {
+    zoom: 1.03;
+    width: calc(100vw / 1.03);
+  }
+}
+
+@media (min-width: 1025px) {
+  body[data-page="studio"] .nav-text b {
+    font-size: 15px;
+  }
+
+  body[data-page="studio"] .nav-text small {
+    font-size: 11px;
+  }
+}
+
+/* one shared reading scale across every top-level page */
+@media (min-width: 1200px) {
+  body[data-page] .main {
+    zoom: 1.2;
+    margin-left: calc(232px / 1.2);
+    width: calc((100vw - 232px) / 1.2);
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1199px) {
+  body[data-page] .main {
+    zoom: 1.12;
+    margin-left: calc(232px / 1.12);
+    width: calc((100vw - 232px) / 1.12);
+  }
+}
+
+@media (min-width: 621px) and (max-width: 1024px) {
+  body[data-page] .main {
+    zoom: 1.08;
+    width: calc(100vw / 1.08);
+  }
+}
+
+@media (max-width: 620px) {
+  body[data-page] .main {
+    zoom: 1.03;
+    width: calc(100vw / 1.03);
+  }
+}
+
+@media (min-width: 1025px) {
+  body[data-page] .nav-text b {
+    font-size: 15px;
+  }
+
+  body[data-page] .nav-text small {
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 1025px) {
+  body[data-page="home"] .main {
+    overflow-x: clip;
+  }
+}
+
+/* keep the first workflow card separated from the page heading */
+.maker-head + .maker-flow {
+  margin-top: 24px;
+}
+
+@media (max-width: 820px) {
+  .maker-head + .maker-flow {
+    margin-top: 18px;
+  }
+}
+
+/* shared, slightly smaller reading scale across every page */
+@media (min-width: 1200px) {
+  body[data-page] .main {
+    zoom: 1.12;
+    margin-left: calc(232px / 1.12);
+    width: calc((100vw - 232px) / 1.12);
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1199px) {
+  body[data-page] .main {
+    zoom: 1.06;
+    margin-left: calc(232px / 1.06);
+    width: calc((100vw - 232px) / 1.06);
+  }
+}
+
+@media (min-width: 621px) and (max-width: 1024px) {
+  body[data-page] .main {
+    zoom: 1.04;
+    width: calc(100vw / 1.04);
+  }
+}
+
+@media (max-width: 620px) {
+  body[data-page] .main {
+    zoom: 1.01;
+    width: calc(100vw / 1.01);
+  }
+}
+
+@media (min-width: 1025px) {
+  body[data-page] .nav-text b {
+    font-size: 14px;
+  }
+
+  body[data-page] .nav-text small {
+    font-size: 10px;
+  }
+}
+
+/* keep the showreel and all hero artwork inside the hero frame */
+.hero {
+  overflow: hidden;
+}
+
+.hero-visual {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reel-stack-wrap {
+  max-width: 100%;
+}

@@ -484,6 +484,8 @@
     comboCount: $('#comboCount'),
     comboPackName: $('#comboPackName'),
     comboOutputSize: $('#comboOutputSize'),
+    comboPrev: $('#comboPrev'),
+    comboNext: $('#comboNext'),
     stepTheme: $('#step-theme'),
     stepStyle: $('#step-style'),
     stepPersonality: $('#step-personality'),
@@ -564,6 +566,7 @@
     generatingPack: false,
     ipLoadingTimer: null,
     packLoadingTimer: null,
+    stepScrollTimer: null,
   };
 
   const ipAiState = {
@@ -1292,6 +1295,7 @@
     if (ipAiState.selected < 0 || ipAiState.busy) return;
     const candidate = ipAiState.candidates[ipAiState.selected];
     if (!candidate) return;
+    ipAiState.busy = true;
     if (els.confirmIpCandidate) {
       els.confirmIpCandidate.disabled = true;
       els.confirmIpCandidate.textContent = '正在采用…';
@@ -1365,11 +1369,15 @@
       renderComboChips();
       syncComboState();
       syncUi();
-      toast('IP 形象确定了，下一步选择静态或动态');
-      setTimeout(() => els.ipResult.scrollIntoView({ behavior: 'smooth', block: 'center' }), 160);
+      toast('IP 形象确定了，已为你打开静态 / 动态选择');
+      setTimeout(() => {
+        if (els.stepMode) els.stepMode.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else if (els.ipResult) els.ipResult.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 260);
     } catch (error) {
       toast(`采用失败：${error.message || '再试一次'}`);
     } finally {
+      ipAiState.busy = false;
       if (els.confirmIpCandidate) {
         els.confirmIpCandidate.textContent = '就用这个形象';
         els.confirmIpCandidate.disabled = ipAiState.selected < 0;
@@ -1482,8 +1490,8 @@
     els.progressCount.textContent = String(completed);
     els.progressCount.classList.toggle('is-full', completed === 6);
 
-    els.ipNext.hidden = !state.ip;
-    els.modeNext.hidden = !state.mode;
+    if (els.ipNext) els.ipNext.hidden = !state.ip;
+    if (els.modeNext) els.modeNext.hidden = !state.mode;
 
     $$('[data-next]').forEach((button) => {
       const target = button.dataset.next;
@@ -1625,7 +1633,8 @@
       box.innerHTML = comboOptions(kind)
         .map((value, index) => {
           const isSelected = selected[kind] === value;
-          return `<button class="combo-chip${isSelected ? ' is-selected' : ''}" type="button" data-combo-kind="${kind}" data-combo-value="${escapeHtml(value)}" style="--chip-i:${index}">
+          const locked = isSelected;
+          return `<button class="combo-chip${isSelected ? ' is-selected' : ''}" type="button" data-combo-kind="${kind}" data-combo-value="${escapeHtml(value)}" style="--chip-i:${index}"${locked ? ' disabled aria-disabled="true"' : ''}>
             <span>${escapeHtml(value)}</span>
           </button>`;
         })
@@ -1658,17 +1667,50 @@
       els.comboList.innerHTML = state.combos
         .map(
           (combo, index) => `
-          <div class="combo-item" style="--combo-i:${index}">
-            <span class="combo-item-no">${String(index + 1).padStart(2, '0')}</span>
-            <span class="combo-item-chip combo-item-chip--emotion">${escapeHtml(combo.emotion)}</span>
-            <span class="combo-item-plus" aria-hidden="true">+</span>
-            <span class="combo-item-chip combo-item-chip--action">${escapeHtml(combo.action)}</span>
-            ${combo.caption ? `<span class="combo-item-plus" aria-hidden="true">+</span><span class="combo-item-chip combo-item-chip--caption">${escapeHtml(combo.caption)}</span>` : ''}
-            <button class="combo-item-remove" type="button" data-remove-combo="${index}" aria-label="删除第 ${index + 1} 个组合">×</button>
-          </div>`
+          <article class="combo-item" style="--combo-i:${index}">
+            <div class="combo-item-head">
+              <span class="combo-item-no">${String(index + 1).padStart(2, '0')}</span>
+              <div class="combo-item-chips">
+                <span class="combo-item-chip combo-item-chip--emotion">${escapeHtml(combo.emotion)}</span>
+                <span class="combo-item-plus" aria-hidden="true">+</span>
+                <span class="combo-item-chip combo-item-chip--action">${escapeHtml(combo.action)}</span>
+                ${combo.caption ? `<span class="combo-item-plus" aria-hidden="true">+</span><span class="combo-item-chip combo-item-chip--caption">${escapeHtml(combo.caption)}</span>` : ''}
+              </div>
+              <button class="combo-item-remove" type="button" data-remove-combo="${index}" aria-label="删除第 ${index + 1} 个组合">×</button>
+            </div>
+            <button class="combo-item-generate" type="button" data-generate-combo="${index}"${state.generatingPack ? ' disabled' : ''} aria-label="生成第 ${index + 1} 个组合：${escapeHtml(combo.emotion)}${escapeHtml(combo.action)}">
+              <span class="combo-item-generate-spark" aria-hidden="true">✷</span>
+              <strong>生成</strong>
+              <small>${state.mode === 'dynamic' ? '动态表情 · 按此组合' : '静态表情 · 按此组合'}</small>
+            </button>
+          </article>`
         )
         .join('');
     }
+    ['emotion', 'action', 'caption'].forEach((kind) => {
+      const key = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
+      const locked = Boolean(state[key]);
+      const panel = els.comboBuilder && els.comboBuilder.querySelector(`[data-combo-add="${kind}"]`)?.closest('.combo-panel');
+      if (panel) panel.classList.toggle('is-locked', locked);
+      const add = els.comboBuilder && els.comboBuilder.querySelector(`[data-combo-add="${kind}"]`);
+      if (add) add.disabled = false;
+      const form = els.comboBuilder && els.comboBuilder.querySelector(`[data-combo-custom="${kind}"]`);
+      if (form) {
+        form.querySelectorAll('input, button').forEach((control) => { control.disabled = false; });
+      }
+      let clear = panel && panel.querySelector('[data-combo-clear]');
+      if (panel && !clear) {
+        clear = document.createElement('button');
+        clear.type = 'button';
+        clear.className = 'combo-clear';
+        clear.dataset.comboClear = kind;
+        clear.textContent = '重选';
+        clear.setAttribute('aria-label', `取消${kind === 'emotion' ? '表情' : kind === 'action' ? '动作' : '文案'}选择`);
+        panel.appendChild(clear);
+      }
+      if (clear) clear.hidden = !locked;
+    });
+    if (els.comboNext) els.comboNext.disabled = !state.mode || state.combos.length === 0 || state.generatingPack;
     if (els.comboPackName && document.activeElement !== els.comboPackName) {
       els.comboPackName.value = state.packName || '';
     }
@@ -1715,7 +1757,10 @@
       action: state.comboAction,
       caption: state.comboCaption,
     });
-    // 保留当前选择，让下方图片 / 短片始终生成刚刚选择的同一组合。
+    // 添加后清空编辑槽，下一组可以重新选择；activeCombo 会回退到刚添加的组合。
+    state.comboEmotion = '';
+    state.comboAction = '';
+    state.comboCaption = '';
     renderComboChips();
     syncComboState();
     return true;
@@ -1740,9 +1785,9 @@
     }, 520);
   }
 
-  function buildCaptions() {
-    if (state.combos.length) {
-      return state.combos.map((combo) => Array.from(combo.caption || '').slice(0, 20).join(''));
+  function buildCaptions(combos = state.combos) {
+    if (combos.length) {
+      return combos.map((combo) => Array.from(combo.caption || '').slice(0, 20).join(''));
     }
     const lines = captionLines();
     if (!lines.length) return [];
@@ -1787,14 +1832,17 @@
     return byLabel || fallback;
   }
 
-  async function generatePack() {
+  async function generatePack(comboIndex = null) {
     if (state.generatingPack || state.generatingIp) return;
     if (!state.ip || !state.mode) {
       toast('先完成 IP 形象和形式选择');
       return;
     }
-    if (state.comboEmotion && state.comboAction && !addCombo(true)) return;
-    if (!state.combos.length) {
+    if (comboIndex === null && state.comboEmotion && state.comboAction && !addCombo(true)) return;
+    const sourceCombos = Number.isInteger(comboIndex) && state.combos[comboIndex]
+      ? [state.combos[comboIndex]]
+      : state.combos;
+    if (!sourceCombos.length) {
       toast('先添加至少一个表情组合');
       return;
     }
@@ -1802,7 +1850,7 @@
       toast('当前浏览器不支持视频录制，请换 Chrome 或 Edge 再试');
       return;
     }
-    const captions = buildCaptions();
+    const captions = buildCaptions(sourceCombos);
     if (!captions.length) {
       toast('先添加至少一个表情组合');
       return;
@@ -1828,7 +1876,7 @@
       const items = [];
       const videoSize = Math.min(512, Math.max(240, Number(state.outputSize) || 240));
       for (let i = 0; i < captions.length; i += 1) {
-        const combo = state.combos[i];
+        const combo = sourceCombos[i];
         els.packLoadingText.textContent = state.mode === 'dynamic'
           ? `正在录制第 ${i + 1} / ${captions.length} 枚动效…`
           : `正在画第 ${i + 1} / ${captions.length} 枚…`;
@@ -1879,6 +1927,7 @@
         createdAt: Date.now(),
         saved: false,
         stale: false,
+        sourceComboIndex: Number.isInteger(comboIndex) ? comboIndex : null,
       };
       els.packResultGrid.innerHTML = '';
       renderPackResult();
@@ -1886,7 +1935,7 @@
       state.generatingPack = false;
       clearInterval(state.packLoadingTimer);
       syncUi();
-      toast(`整套表情生成好了，共 ${items.length} 枚，之前的组合已保留`);
+      toast(Number.isInteger(comboIndex) ? `第 ${comboIndex + 1} 个组合生成好了` : `整套表情生成好了，共 ${items.length} 枚，之前的组合已保留`);
       setTimeout(() => els.packResult.scrollIntoView({ behavior: 'smooth', block: 'start' }), 160);
     } catch (error) {
       console.error(error);
@@ -3518,7 +3567,7 @@
       imageState.id = data.id;
       imageState.format = String(data.format || 'png').toLowerCase();
       imageState.url = `${IMAGE_API}/${data.id}/file`;
-      imageState.items.push({
+      const imageRecord = {
         uid: `image-${Date.now().toString(36)}-${(idCounter += 1)}`,
         serverId: data.id,
         url: imageState.url,
@@ -3527,7 +3576,8 @@
         model: data.model || 'Seedream Image v5.0 Pro',
         combo: { emotion: combo.emotion, action: combo.action, caption: combo.caption || '' },
         comboKey: comboKey(combo),
-      });
+      };
+      imageState.items.push(imageRecord);
       els.aiImagePreview.src = imageState.url;
       els.aiImagePreview.hidden = false;
       els.aiImageTag.textContent = imageState.format === 'png' ? 'PNG' : 'JPG';
@@ -3681,6 +3731,11 @@
     renderImageUi();
   }
 
+  function queueStepScroll(key, delay = 650) {
+    clearTimeout(state.stepScrollTimer);
+    state.stepScrollTimer = setTimeout(() => scrollToStep(key), delay);
+  }
+
   /* ---------------- events ---------------- */
 
   function bindEvents() {
@@ -3696,7 +3751,10 @@
         clearIp();
         syncUi();
         toast('主题变了，重新生成 IP 形象吧');
-      } else syncUi();
+      } else {
+        syncUi();
+        queueStepScroll('style', 420);
+      }
     });
 
     els.useCustomTheme.addEventListener('click', () => {
@@ -3713,6 +3771,7 @@
         toast('主题变了，重新生成 IP 形象吧');
       }
       syncUi();
+      queueStepScroll('style', 420);
     });
 
     els.customTheme.addEventListener('keydown', (event) => {
@@ -3739,6 +3798,7 @@
           toast('风格变了，重新生成 IP 形象吧');
         }
         syncUi();
+        if (totalStyles() > 0) queueStepScroll('personality', 850);
       });
     });
 
@@ -3795,6 +3855,7 @@
           toast('性格变了，重新生成 IP 形象吧');
         }
         syncUi();
+        if (state.personalities.size > 0) queueStepScroll('ip', 850);
       });
     });
 
@@ -3847,7 +3908,9 @@
       els.ipCandidateGrid.addEventListener('click', (event) => {
         const card = event.target.closest('[data-ai-candidate]');
         if (!card || ipAiState.busy) return;
-        selectAiIpCandidate(Number(card.dataset.aiCandidate));
+        const index = Number(card.dataset.aiCandidate);
+        selectAiIpCandidate(index);
+        confirmAiIpCandidate();
       });
     }
     if (els.confirmIpCandidate) {
@@ -3952,16 +4015,29 @@
       }
       syncUi();
       toast(state.mode === 'static' ? '静态表情包，轻量好上架' : '动态表情包，会动更抓人');
+      setTimeout(() => scrollToStep('pack'), 360);
     });
 
     if (els.comboBuilder) {
       els.comboBuilder.addEventListener('click', (event) => {
+        const clear = event.target.closest('[data-combo-clear]');
+        if (clear) {
+          const kind = clear.dataset.comboClear;
+          const key = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
+          state[key] = '';
+          renderComboChips();
+          renderComboSelection();
+          renderVideoUi();
+          renderImageUi();
+          return;
+        }
         const chip = event.target.closest('[data-combo-kind]');
         if (chip) {
           const kind = chip.dataset.comboKind;
           const value = chip.dataset.comboValue;
           const key = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
-          state[key] = state[key] === value ? '' : value;
+          if (state[key] === value) return;
+          state[key] = value;
           renderComboChips();
           renderComboSelection();
           // 组合一变，图片 / 短片面板的“本次生成”和生成按钮立刻跟着刷新。
@@ -3972,6 +4048,7 @@
         const add = event.target.closest('[data-combo-add]');
         if (add) {
           const kind = add.dataset.comboAdd;
+          const selectedKey = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
           const form = els.comboBuilder.querySelector(`[data-combo-custom="${kind}"]`);
           if (form) {
             form.hidden = false;
@@ -4015,9 +4092,23 @@
 
     if (els.comboList) {
       els.comboList.addEventListener('click', (event) => {
+        const generate = event.target.closest('[data-generate-combo]');
+        if (generate) {
+          generatePack(Number(generate.dataset.generateCombo));
+          return;
+        }
         const remove = event.target.closest('[data-remove-combo]');
         if (!remove) return;
         removeCombo(Number(remove.dataset.removeCombo));
+      });
+    }
+    if (els.comboPrev) {
+      els.comboPrev.addEventListener('click', () => scrollToStep('mode'));
+    }
+    if (els.comboNext) {
+      els.comboNext.addEventListener('click', () => {
+        if (els.comboNext.disabled || state.generatingPack) return;
+        generatePack();
       });
     }
 

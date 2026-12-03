@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261201-3">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261203-5">
 </head>
 <body data-page="studio">
   <a class="skip-link" href="#step-theme">跳到表情包生成</a>
@@ -135,10 +135,6 @@
                 <p class="step-hint">主题会决定这组 IP 的故事、名字和台词方向。</p>
                 <div class="step-foot-right">
                   <span class="selection-count" id="themeCount">已选 0 / 1 个主题</span>
-                  <button class="step-next" type="button" data-next="style" disabled>
-                    下一步
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
-                  </button>
                 </div>
               </div>
             </div>
@@ -182,10 +178,6 @@
                 <p class="step-hint">第一个选中的风格会成为 IP 和整套表情的主视觉。</p>
                 <div class="step-foot-right">
                   <span class="selection-count" id="styleCount">已选 0 / 5 个风格</span>
-                  <button class="step-next" type="button" data-next="personality" disabled>
-                    下一步
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
-                  </button>
                 </div>
               </div>
             </div>
@@ -217,10 +209,6 @@
                 <p class="step-hint">多选会叠加成它的脾气，第一个选中的会决定出场表情。</p>
                 <div class="step-foot-right">
                   <span class="selection-count" id="personalityCount">已选 0 / 5 个性格</span>
-                  <button class="step-next" type="button" data-next="ip" disabled>
-                    下一步
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
-                  </button>
                 </div>
               </div>
             </div>
@@ -282,7 +270,6 @@
                   </div>
                   <div class="ai-ip-grid" id="ipCandidateGrid" role="listbox" aria-label="AI 生成的 IP 形象方案"></div>
                   <div class="ai-ip-actions">
-                    <button class="btn btn--ink" id="confirmIpCandidate" type="button" disabled>就用这个形象</button>
                     <button class="btn btn--paper" id="optimizeIpCandidate" type="button" disabled>继续优化</button>
                     <button class="btn btn--paper" id="regenerateIpCandidates" type="button">换 3 个</button>
                   </div>
@@ -339,16 +326,6 @@
                   <p class="loading-sub">DRAWING YOUR NEW IP</p>
                 </div>
               </div>
-
-              <div class="step-foot" id="ipNext" hidden>
-                <p class="step-hint">IP 已确定，下一步选择做静态还是动态表情包。</p>
-                <div class="step-foot-right">
-                  <button class="step-next" type="button" data-next="mode">
-                    下一步：选择形式
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
-                  </button>
-                </div>
-              </div>
             </div>
           </section>
 
@@ -395,15 +372,6 @@
                     <span class="mode-detail">循环动效 · WebM 演示</span>
                   </span>
                 </button>
-              </div>
-              <div class="step-foot" id="modeNext" hidden>
-                <p class="step-hint">选好形式，就可以配置整套表情的文案、数量和尺寸了。</p>
-                <div class="step-foot-right">
-                  <button class="step-next" type="button" data-next="pack">
-                    下一步：配置表情包
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
-                  </button>
-                </div>
               </div>
             </div>
           </section>
@@ -792,7 +760,7 @@
 
   <script src="assets/js/data.js" defer></script>
   <script src="assets/js/common.js?v=20261201-1" defer></script>
-  <script src="assets/js/studio.js?v=20261201-4" defer></script>
+  <script src="assets/js/studio.js?v=20261202-5" defer></script>
   <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

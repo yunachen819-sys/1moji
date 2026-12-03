@@ -344,7 +344,7 @@
     return char.stickers.map((sticker, index) => ({
       label: sticker.label,
       tag: `#${sticker.moods[0]}`,
-      src: `assets/video/${char.id}/${String(index + 1).padStart(2, "0")}.mp4`,
+      src: `assets/video/${char.id}/${String(index + 1).padStart(2, "0")}.mp4?v=20261203-1`,
       poster: sticker.src,
     }));
   }
