@@ -13,7 +13,8 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261203-7">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261206-5">
+  <link rel="stylesheet" href="assets/css/account.css?v=20261206-1">
 </head>
 <body data-page="home">
   <a class="skip-link" href="#library">跳到作品集</a>
@@ -59,6 +60,14 @@
           <span class="nav-text"><b>我的创作</b><small>生成保存与浏览历史</small></span>
           <span class="nav-arrow" aria-hidden="true">→</span>
         </a>
+
+        <a class="nav-item nav-item--voice" href="chat.html">
+          <span class="nav-icon tint-lilac" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+          </span>
+          <span class="nav-text"><b>语音对话</b><small>和 IP 聊聊灵感</small></span>
+          <span class="nav-arrow" aria-hidden="true">→</span>
+        </a>
       </nav>
 
       <div class="sidebar-note">
@@ -88,7 +97,7 @@
           <span class="en">GALLERY</span>
         </div>
         <div class="topbar-right">
-          <span class="top-note">三套原创 IP · 24 枚表情</span>
+          <span class="top-note">原创 IP · 表情作品</span>
           <button class="icon-btn" id="randomWork" type="button" title="随机看一套作品" aria-label="随机看一套作品">
             <svg viewBox="0 0 24 24"><path d="M4 7h3.5l9 10H20M20 7h-3.5l-2.2 2.5M4 17h3.5l2.2-2.5"/><path d="M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5"/></svg>
           </button>
@@ -106,11 +115,11 @@
             1MOJI · 表情包制造所
           </div>
           <h1 id="heroTitle">把今天，<br><span class="marker">做成表情包。</span></h1>
-          <p class="hero-lede">三只原创 IP 的日常切片，也是你的创作灵感库。不会画画也没关系，选个主题、捏个 IP，再做一整套表情。</p>
+          <p class="hero-lede">原创 IP 的日常切片，也是你的创作灵感库。不会画画也没关系，选个主题、捏个 IP，再做一整套表情。</p>
           <div class="hero-actions">
-            <a class="btn btn--ink" href="studio.html">
+            <a class="btn btn--ink" href="chat.html?autostart=1" title="先和 IP 语音聊聊灵感（需配置豆包语音 API）">
               开始生成
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4Z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
             </a>
             <a class="btn btn--paper" href="#library">翻翻作品集</a>
           </div>
@@ -125,7 +134,7 @@
         </div>
 
         <div class="hero-visual">
-          <p class="hand-note">三个小家伙，<br>滑着看</p>
+          <p class="hand-note">几个小家伙，<br>滑着看</p>
 
           <div class="reel-stack-wrap">
             <div class="reel-stack" id="reelStack" aria-label="小毛蛋、马咩猪、土豆地雷的循环放映，左右滑动切换表情包" title="左右滑动切换表情包"></div>
@@ -288,12 +297,11 @@
             <a href="studio.html">表情包生成</a>
             <a href="toolbox.html">工具箱</a>
             <a href="creations.html">我的创作</a>
-            <span>© 2026 江梦晨 × 陈羽萱</span>
+            <span>Mornie&amp;Yuna</span>
           </div>
         </div>
         <div class="footer-bottom">
           <p>原创作品 · 请勿商用 · 站内所有角色版权归创作者所有</p>
-          <p class="footer-demo">Demo 说明：站内“生成”为内置原创素材的本地合成演示，未接入外部生成模型。所有图片处理均在浏览器本地完成。</p>
         </div>
       </footer>
     </main>
@@ -336,7 +344,8 @@
 
   <script src="assets/js/data.js" defer></script>
   <script src="assets/js/common.js" defer></script>
-  <script src="assets/js/app.js?v=20261203-4" defer></script>
+  <script src="assets/js/app.js?v=20261206-content-1" defer></script>
+  <script src="assets/js/account.js?v=20261206-2" defer></script>
   <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

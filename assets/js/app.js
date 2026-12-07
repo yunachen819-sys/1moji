@@ -39,6 +39,9 @@
     modalGenerate: $("#modalGenerate"),
     modalShuffle: $("#modalShuffle"),
     modalStickerCount: $("#modalStickerCount"),
+    topNote: $(".top-note"),
+    handNote: $(".hand-note"),
+    filters: $("#filters"),
   };
 
   /* ---------------- work cards ---------------- */
@@ -55,7 +58,7 @@
          aria-label="查看《${escapeHtml(work.title)}》的 ${work.count} 枚表情">
         <div class="work-cover">
           <span class="tape work-tape" aria-hidden="true"></span>
-          <img src="${work.cover}" alt="${escapeHtml(work.name)}表情包封面" loading="lazy">
+          <img src="${escapeHtml(work.cover)}" alt="${escapeHtml(work.name)}表情包封面" loading="lazy">
           <span class="work-no">NO.${work.no}</span>
           <span class="work-count">${work.count} 枚</span>
           ${work.isNew ? '<span class="work-new" aria-label="新作品">NEW</span>' : ""}
@@ -146,7 +149,7 @@
     if (!works.length) {
       setEmpty({
         title: "没有找到这一枚",
-        text: "换个关键词，或者清空筛选再看看。三只小家伙都还在这里。",
+        text: "换个关键词，或者清空筛选再看看。",
         action: "reset",
         actionLabel: "清空筛选",
       });
@@ -197,11 +200,21 @@
     els.grid.innerHTML = saved.map(savedCard).join("");
   }
 
+  function renderFilters() {
+    if (!els.filters) return;
+    els.filters.innerHTML = '<button class="chip is-active" type="button" data-filter="all">全部</button>' + DATA.order.map((id) => {
+      const work = DATA.characters[id];
+      return `<button class="chip" type="button" data-filter="${escapeHtml(id)}">${escapeHtml(work.name)}</button>`;
+    }).join("");
+  }
+
   function updateCounts() {
     const history = M.getHistory().filter((entry) => DATA.characters[entry.id]);
     const saved = M.getSaved();
     if (state.tab === "works") {
-      els.count.textContent = `0${DATA.order.length} 套 · ${DATA.totalStickers} 枚`;
+      els.count.textContent = `${String(DATA.order.length).padStart(2, "0")} 套 · ${DATA.totalStickers} 枚`;
+      if (els.topNote) els.topNote.textContent = `${DATA.order.length} 套原创 IP · ${DATA.totalStickers} 枚表情`;
+      if (els.handNote) els.handNote.innerHTML = `${DATA.order.length} 个小家伙，<br>滑着看`;
       els.worksTools.hidden = false;
       if (els.recordTools) els.recordTools.hidden = true;
     } else if (state.tab === "history") {
@@ -263,7 +276,7 @@
     els.modalCover.alt = `${work.name}表情包封面`;
     els.modalArt.style.background = work.theme;
     els.modalArtText.textContent = `${work.count} 枚表情 · 原创 IP`;
-    els.modalKicker.textContent = `PACK ${work.no} / 03 · ${work.latin}`;
+    els.modalKicker.textContent = `PACK ${work.no} / ${String(DATA.order.length).padStart(2, "0")} · ${work.latin}`;
     els.modalTitle.textContent = work.title;
     els.modalSub.textContent = `${work.note} · ${work.count} 枚表情`;
     els.modalDesc.textContent = work.description;
@@ -341,7 +354,7 @@
         };
       });
     }
-    return char.stickers.map((sticker, index) => ({
+    return char.stickers.slice(0, 8).map((sticker, index) => ({
       label: sticker.label,
       tag: `#${sticker.moods[0]}`,
       src: `assets/video/${char.id}/${String(index + 1).padStart(2, "0")}.mp4?v=20261203-1`,
@@ -361,21 +374,21 @@
     card.innerHTML = `
       <span class="tape" aria-hidden="true"></span>
       <div class="reel-card-head">
-        <span class="reel-card-name">${char.name}</span>
+        <span class="reel-card-name">${escapeHtml(char.name)}</span>
         <span class="reel-card-live">● LIVE</span>
       </div>
       <div class="reel-card-frame">
-        <video class="reel-card-video" muted playsinline preload="auto" poster="${first.poster}" aria-label="${char.name}表情短片"></video>
-        <video class="reel-card-video" muted playsinline preload="auto" poster="${first.poster}" aria-label="${char.name}表情短片"></video>
+        <video class="reel-card-video" muted playsinline preload="auto" poster="${escapeHtml(first.poster)}" aria-label="${escapeHtml(char.name)}表情短片"></video>
+        <video class="reel-card-video" muted playsinline preload="auto" poster="${escapeHtml(first.poster)}" aria-label="${escapeHtml(char.name)}表情短片"></video>
         <span class="reel-card-no">01</span>
       </div>
       <div class="reel-card-caption">
-        <span class="reel-card-label">${first.label}</span>
-        <span class="reel-card-tag">${first.tag}</span>
+        <span class="reel-card-label">${escapeHtml(first.label)}</span>
+        <span class="reel-card-tag">${escapeHtml(first.tag)}</span>
       </div>
-      <div class="reel-card-clips" role="tablist" aria-label="选择${char.name}短片"></div>
+      <div class="reel-card-clips" role="tablist" aria-label="选择${escapeHtml(char.name)}短片"></div>
       <div class="reel-card-foot">
-        <span>${char.latin} · ${char.no}</span>
+        <span>${escapeHtml(char.latin)} · ${escapeHtml(char.no)}</span>
         <span>${char.count} 枚</span>
       </div>`;
     return {
@@ -859,6 +872,7 @@
 
   /* ---------------- boot ---------------- */
 
+  renderFilters();
   initReel();
   initEvents();
   render();

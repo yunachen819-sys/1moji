@@ -415,6 +415,11 @@
     ipReadyNote: $('#ipReadyNote'),
     entityOptions: $('#entityOptions'),
     customDesc: $('#customDesc'),
+    ipReferenceInput: $('#ipReferenceInput'),
+    ipReferencePreview: $('#ipReferencePreview'),
+    ipReferenceImage: $('#ipReferenceImage'),
+    ipReferenceName: $('#ipReferenceName'),
+    clearIpReference: $('#clearIpReference'),
     descCount: $('#descCount'),
     randomDesc: $('#randomDesc'),
     generateIpBtn: $('#generateIpBtn'),
@@ -428,7 +433,10 @@
     ipAiCandidates: $('#ipAiCandidates'),
     ipCandidateGrid: $('#ipCandidateGrid'),
     ipCandidateState: $('#ipCandidateState'),
-    confirmIpCandidate: $('#confirmIpCandidate'),
+    selectAllIpCandidates: $('#selectAllIpCandidates'),
+    ipVariantSwitcher: $('#ipVariantSwitcher'),
+    ipVariantList: $('#ipVariantList'),
+    comboActiveIp: $('#comboActiveIp'),
     optimizeIpCandidate: $('#optimizeIpCandidate'),
     regenerateIpCandidates: $('#regenerateIpCandidates'),
     ipOptimizeForm: $('#ipOptimizeForm'),
@@ -484,6 +492,9 @@
     comboCount: $('#comboCount'),
     comboPackName: $('#comboPackName'),
     comboOutputSize: $('#comboOutputSize'),
+    comboStaticAiSettings: $('#comboStaticAiSettings'),
+    comboDynamicAiSettings: $('#comboDynamicAiSettings'),
+    comboDirectNote: $('#comboDirectNote'),
     comboPrev: $('#comboPrev'),
     comboNext: $('#comboNext'),
     stepTheme: $('#step-theme'),
@@ -548,13 +559,19 @@
     entity: null,
     customDesc: '',
     descAuto: false,
+    descAiKey: '',
+    descriptionHistory: [],
+    generatingDescription: false,
+    ipReference: null,
     ip: null,
+    ipVariants: [],
     mode: null,
     captions: '今天也要开心呀\n我裂开了\n摸鱼中',
     count: 3,
-    outputSize: 240,
+    outputSize: 1024,
     packName: '',
     combos: [],
+    usedComboTags: { emotion: new Set(), action: new Set(), caption: new Set() },
     comboEmotion: '',
     comboAction: '',
     comboCaption: '',
@@ -566,12 +583,12 @@
     generatingPack: false,
     ipLoadingTimer: null,
     packLoadingTimer: null,
-    stepScrollTimer: null,
   };
 
   const ipAiState = {
     candidates: [],
-    selected: -1,
+    selected: new Set(),
+    focused: -1,
     busy: false,
     token: 0,
   };
@@ -582,6 +599,9 @@
     caption: ['冲冲冲', '摸鱼', '晚安', '加油', '哈哈哈', '哭', '翻白眼', '耶', '困了', '困', '666', '嘻嘻', '等等', '收到', '好的'],
   };
   const COMBO_MAX = 12;
+
+  const DESCRIPTION_API = '/api/ip-description';
+  const DESC_MAX = 260;
 
   /* AI 短片：所有请求都走本机 server.py，API Key 不进浏览器 */
   const VIDEO_API = '/api/video';
@@ -634,12 +654,13 @@
   };
 
   const imageCache = new Map();
+  const comboAutoQueue = [];
   let idCounter = 0;
 
   /* ---------------- helpers ---------------- */
 
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const isBusy = () => state.generatingIp || state.generatingPack;
+  const isBusy = () => state.generatingDescription || state.generatingIp || state.generatingPack || ipAiState.busy;
   const charById = (id) => {
     if (id === 'ai' && state.ip && state.ip.aiCharacter) return state.ip.aiCharacter;
     return DATA.characters[id] || DATA.characters.maodan;
@@ -687,6 +708,15 @@
 
   function primaryPersonality() {
     return selectedPersonalities()[0] || null;
+  }
+
+  function descriptionSelectionKey() {
+    return JSON.stringify({
+      theme: themeName(),
+      styles: selectedStyles().map((item) => item.name),
+      personalities: selectedPersonalities().map((item) => item.name),
+      entity: state.entity || '',
+    });
   }
 
   function captionLines() {
@@ -942,6 +972,39 @@
     };
   }
 
+  function renderIpVariants() {
+    if (!els.ipVariantSwitcher || !els.ipVariantList) return;
+    const variants = state.ipVariants || [];
+    els.ipVariantSwitcher.hidden = variants.length < 2;
+    els.ipVariantList.innerHTML = variants.map((variant, index) => {
+      const src = variant.aiImage || stickerById(variant.base, variant.poseId).src;
+      const active = state.ip && state.ip.id === variant.id;
+      return `
+        <button class="ip-variant${active ? ' is-active' : ''}" type="button" data-ip-variant="${escapeHtml(variant.id)}" aria-pressed="${active}" title="切换为 ${escapeHtml(variant.name)}">
+          <img src="${src}" alt="">
+          <span>${String.fromCharCode(65 + index)} · ${escapeHtml(variant.name)}</span>
+        </button>`;
+    }).join('');
+  }
+
+  function switchActiveIp(id) {
+    if (videoBusy() || imageBusy() || isBusy()) {
+      toast('等当前生成完成后再切换形象');
+      return;
+    }
+    const next = (state.ipVariants || []).find((variant) => variant.id === id);
+    if (!next || (state.ip && state.ip.id === next.id)) return;
+    state.ip = next;
+    state.result = null;
+    state.packName = `${next.name}的日常`;
+    comboAutoQueue.length = 0;
+    resetVideoPanel(false);
+    resetImagePanel(false);
+    renderIp();
+    syncUi();
+    toast(`当前主角已切换为 ${next.name}，可以为它生成组合了`);
+  }
+
   function renderIp() {
     if (!state.ip) return;
     const ip = state.ip;
@@ -969,17 +1032,22 @@
       .map((color) => `<span style="background:${color}" title="${color}"></span>`)
       .join('');
     els.ipResult.hidden = false;
+    renderIpVariants();
   }
 
   function clearIp() {
     state.ip = null;
+    state.ipVariants = [];
     state.mode = null;
     state.result = null;
     state.packName = '';
     ipAiState.candidates = [];
-    ipAiState.selected = -1;
+    ipAiState.selected = new Set();
+    ipAiState.focused = -1;
     if (els.ipAiCandidates) els.ipAiCandidates.hidden = true;
     if (els.ipCandidateGrid) els.ipCandidateGrid.innerHTML = '';
+    if (els.ipVariantSwitcher) els.ipVariantSwitcher.hidden = true;
+    if (els.ipVariantList) els.ipVariantList.innerHTML = '';
     els.ipResult.hidden = true;
     els.packResult.hidden = true;
     if (els.packName) els.packName.value = '';
@@ -1025,6 +1093,7 @@
 
     const ip = buildIp(regenerate);
     state.ip = ip;
+    state.ipVariants = [ip];
     state.mode = null;
     state.result = null;
     state.packName = `${ip.name}的日常`;
@@ -1036,16 +1105,83 @@
     resetVideoPanel();
     resetImagePanel();
     syncUi();
-    toast(regenerate ? `换了个新形象：${ip.name}` : `${ip.name} 诞生了`);
+    const savedToLibrary = await saveIpProject(ip);
+    toast(savedToLibrary
+      ? `${ip.name} 已保存到我的创作`
+      : `${ip.name} 诞生了，但浏览器存储已满，暂未保存`);
     setTimeout(() => els.ipResult.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  }
+
+  function renderIpReference() {
+    const reference = state.ipReference;
+    if (!els.ipReferencePreview) return;
+    els.ipReferencePreview.hidden = !reference;
+    if (reference) {
+      els.ipReferenceImage.src = reference.dataUrl;
+      els.ipReferenceName.textContent = reference.name;
+    } else {
+      els.ipReferenceImage.removeAttribute('src');
+      els.ipReferenceName.textContent = '';
+    }
+  }
+
+  function clearIpReference() {
+    state.ipReference = null;
+    if (els.ipReferenceInput) els.ipReferenceInput.value = '';
+    renderIpReference();
+  }
+
+  async function normalizeIpReference(file, dataUrl) {
+    // Image backends accept PNG/JPEG data URLs. Keep small originals, and turn
+    // WebP / oversized uploads into a compatible, bounded reference image.
+    if (file.size <= 10 * 1024 * 1024 && (file.type === 'image/png' || file.type === 'image/jpeg')) {
+      return dataUrl;
+    }
+    const image = await loadImage(dataUrl);
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    let result = canvas.toDataURL('image/png');
+    if (result.length > 10 * 1024 * 1024 * 1.35) {
+      result = canvas.toDataURL('image/jpeg', 0.88);
+    }
+    return result;
+  }
+
+  function handleIpReferenceFile(file) {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      toast('请上传 PNG、JPG 或 WebP 图片');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast('参考图不能超过 10MB，请先压缩后再上传');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const dataUrl = await normalizeIpReference(file, String(reader.result || ''));
+        state.ipReference = { dataUrl, name: file.name, size: file.size, type: file.type };
+        renderIpReference();
+        toast('参考图已添加，生成 IP 时会参考它');
+      } catch (error) {
+        toast('这张图片读取失败，换一张试试');
+      }
+    };
+    reader.onerror = () => toast('参考图读取失败，请重试');
+    reader.readAsDataURL(file);
   }
 
   /* ---------------- AI IP candidates ---------------- */
 
   const AI_IP_VARIANTS = [
-    '方案 A：Q 版圆润比例，头略大、身体简洁，表情呆萌，轮廓最容易读。',
-    '方案 B：稍微修长一点，动作感更明显，细节更丰富，适合做一整套表情。',
-    '方案 C：更简约、更有辨识度，配色清爽，正面站立，像一枚干净的贴纸。',
+    '方案 A：圆润头身比与简洁外轮廓，完整保持描述中的性格、表情、小动作、配饰和细节。',
+    '方案 B：头身比略修长，强化描述中原有动作的肢体节奏，不更换表情、动作或角色设定。',
+    '方案 C：精简非核心装饰，突出描述中的小动作和辨识细节，选择最能展示该动作的视角。',
   ];
 
   function defaultAiIpName() {
@@ -1056,12 +1192,13 @@
     return '新朋友';
   }
 
-  function setIpDescription(idea, auto) {
-    const text = String(idea || '').slice(0, 120);
+  function setIpDescription(idea, auto, aiKey = '') {
+    const text = String(idea || '').slice(0, DESC_MAX);
     state.customDesc = text;
     state.descAuto = Boolean(auto);
+    state.descAiKey = aiKey;
     els.customDesc.value = text;
-    els.descCount.textContent = `${text.length} / 120`;
+    els.descCount.textContent = `${text.length} / ${DESC_MAX}`;
     if (state.ip) {
       state.ip.custom = text;
       if (text) {
@@ -1074,45 +1211,94 @@
     }
   }
 
-  function randomDescriptionForEntity() {
-    let idea = '';
-    if (state.entity === 'person') {
-      const base = THEME_PERSON_ROLES[state.theme] || '一个穿日常便服的年轻人';
-      const detail = PERSON_DETAILS[Math.floor(Math.random() * PERSON_DETAILS.length)];
-      idea = `${base}，${detail}。`;
-    } else {
-      const pool = (state.entity && ENTITY_DESC_IDEAS[state.entity]) || DESC_IDEAS;
-      idea = pool[Math.floor(Math.random() * pool.length)];
+  async function generateRandomDescription() {
+    if (isBusy()) return;
+    if (!readyForIp()) {
+      const missing = [];
+      if (!hasTheme()) missing.push('主题');
+      if (totalStyles() === 0) missing.push('风格');
+      if (state.personalities.size === 0) missing.push('性格');
+      toast(`先选好：${missing.join(' / ')}`);
+      return;
     }
-    idea = Array.from(idea).slice(0, 120).join('');
-    setIpDescription(idea, true);
-    return idea;
+
+    state.generatingDescription = true;
+    els.randomDesc.textContent = '✷ 正在设计新形象…';
+    els.randomDesc.setAttribute('aria-busy', 'true');
+    els.customDesc.readOnly = true;
+    updateSelectionSummary();
+
+    try {
+      const entity = entityById(state.entity);
+      const res = await fetch(`${DESCRIPTION_API}/random`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          theme: themeName(),
+          styles: selectedStyles().map((item) => item.name),
+          personalities: selectedPersonalities().map((item) => item.name),
+          entity: entity ? entity.name : '',
+          previousPrompts: state.descriptionHistory.slice(-8),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 404) {
+        throw new Error('当前 8787 端口仍是旧版服务，请重启 start.command 后再试');
+      }
+      if (!res.ok || !data.ok || typeof data.prompt !== 'string' || !data.prompt.trim()) {
+        throw new Error((data.error && data.error.message) || `随机描述服务返回异常（HTTP ${res.status}）`);
+      }
+      const prompt = data.prompt.trim();
+      const replacesExistingIp = Boolean(state.ip || ipAiState.candidates.length);
+      if (replacesExistingIp) clearIp();
+      setIpDescription(prompt, true, descriptionSelectionKey());
+      state.descriptionHistory = [...state.descriptionHistory, prompt].slice(-8);
+      syncUi();
+      toast(replacesExistingIp
+        ? '新描述已生成，旧形象已失效，请重新生成 IP'
+        : '已按主题、风格和性格生成一段全新原创描述');
+    } catch (error) {
+      toast(`随机描述生成失败：${error.message || '请检查服务后重试'}`);
+    } finally {
+      state.generatingDescription = false;
+      els.randomDesc.textContent = '✷ 随机生成描述';
+      els.randomDesc.removeAttribute('aria-busy');
+      els.customDesc.readOnly = false;
+      updateSelectionSummary();
+      updateStepUi();
+    }
   }
 
   function buildAiIpPrompt(variation, refine) {
     const entity = entityById(state.entity);
     const desc = state.customDesc.trim();
-    const typeLock = entity ? ENTITY_LOCKS[entity.id] || '' : '';
-    const subject = entity
-      ? (desc ? `一个${entity.name}角色，设定：${desc}` : `一个${entity.name}角色`)
-      : (desc || '一个原创角色');
+    // 用户明确确认的描述优先于类型推断，避免“纸团”被画成动物或人物。
+    const subject = desc || (entity ? `一个${entity.name}角色` : '一个原创角色');
     const style = primaryStyle() || { name: '手绘', en: 'HAND', palette: ['#f9e5a6', '#f5c6cf', '#c6dcf1'] };
     const styles = selectedStyles().map((item) => item.name).join('、') || style.name;
     const personalities = selectedPersonalities().map((item) => item.name).join('、');
     const theme = themeName();
+    const completeAiDescription = Boolean(desc && state.descAiKey && state.descAiKey === descriptionSelectionKey());
     const lines = [
       `原创表情包角色设计：${subject}。`,
-      theme ? `主题：${theme}。` : '',
-      `视觉风格：${styles}。`,
-      personalities ? `性格气质：${personalities}。` : '',
-      `2D 手绘贴纸角色，粗黑描边，扁平柔和配色，干净纯色浅奶油背景（不要渐变、阴影、纹理或装饰），角色居中，全身或大半身，轮廓清晰，适合做成微信表情包；主色参考：${(style.palette || []).join(' / ')}。`,
-      '外观必须具体化：体型和头身比、五官、耳朵/角/尾巴、毛发/皮肤/材质、服装或配饰、主色和辅色都要有明确设计，不要只画一个泛泛的动物或物体轮廓。',
-      '全新原创角色，不要复刻网站已有的小毛蛋、马咩猪、土豆地雷，不要出现文字、logo、场景或额外角色；',
-      '只生成一个角色，保持完整，不要裁切，不要画表情包排版。',
-      refine ? `在参考图基础上继续优化：${refine}。保留这个角色的身份、配色和粗黑描边，只改需要改的地方。` : '',
+      !completeAiDescription && theme ? `主题：${theme}。` : '',
+      !completeAiDescription ? `视觉风格：${styles}。` : '',
+      !completeAiDescription && personalities ? `性格气质：${personalities}。` : '',
+      !completeAiDescription ? `2D 卡通贴纸表情包角色，粗轮廓，平涂，扁平柔和配色，纯白背景，角色居中，全身或大半身，轮廓清晰，适合做成微信表情包；主色参考：${(style.palette || []).join(' / ')}。` : '',
+      // 差异方案与必要画风放在可选参考说明之前，避免长描述把它们截掉。
       variation,
+      desc ? '主体锁定：必须严格保持上述角色本体、材质、配色、风格和性格，不能替换成动物、人物或其他角色。' : '',
+      '外观具体化：明确头身比、五官、材质、服装或配饰、主色和辅色，形成有辨识度的原创轮廓。',
+      '只生成一个完整角色，不要裁切，不要画表情包排版。',
+      refine ? `在参考图基础上继续优化：${refine}。保留角色身份、配色和粗轮廓，只改需要改的地方。` : '',
+      state.ipReference ? '参考图仅提取抽象线条、配色与贴纸质感；重新设计不同身份、轮廓、配色、服装、表情和姿势，忽略其中可识别的角色、品牌、人物、标志和文字，禁止复刻或生成高度近似设计。' : '',
     ];
-    return lines.filter(Boolean).join('').slice(0, 590);
+    // 后端固定排除项含句号共 119 字；正向提示最多 481 字，超出时明确报错而不静默截断。
+    const prompt = lines.filter(Boolean).join('');
+    if (prompt.length > 481) {
+      throw new Error('描述、参考图与优化要求的总长度超出限制，请精简后再生成（未发送生图请求）');
+    }
+    return prompt;
   }
 
   function startAiIpLoadingLines() {
@@ -1126,12 +1312,13 @@
     }, 700);
   }
 
-  async function requestAiIpImage(prompt, references, transparent = false) {
+  async function requestAiIpImage(prompt, references, transparent = false, purpose = 'ip-character') {
     const res = await fetch(`${IMAGE_API}/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         prompt,
+        purpose,
         size: '1K',
         transparent,
         references: references || [],
@@ -1141,12 +1328,21 @@
     if (!res.ok || !data.ok) {
       throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
     }
+    const sourceUrl = `${IMAGE_API}/${data.id}/file`;
+    // 上游图片地址可能很快失效；生成成功后立即读入页面，预览、采用和优化共用这一份。
+    // 否则预览能显示，点击采用时的第二次 HTTP 读取仍可能返回 404。
+    const dataUrl = await fetchImageDataUrl(sourceUrl);
     return {
       id: data.id,
-      url: `${IMAGE_API}/${data.id}/file`,
+      url: dataUrl,
+      sourceUrl,
       format: String(data.format || 'png').toLowerCase(),
       size: data.size || '1K',
     };
+  }
+
+  function selectedCandidateIndices() {
+    return [...ipAiState.selected].filter((index) => ipAiState.candidates[index]).sort((a, b) => a - b);
   }
 
   function renderAiIpCandidates() {
@@ -1155,38 +1351,62 @@
     els.ipAiCandidates.hidden = candidates.length === 0;
     if (!candidates.length) return;
     const letters = ['A', 'B', 'C'];
+    const selected = selectedCandidateIndices();
     els.ipCandidateGrid.innerHTML = candidates
       .map(
-        (candidate, index) => `
-        <button class="ai-ip-candidate${ipAiState.selected === index ? ' is-selected' : ''}" type="button" role="option" aria-selected="${ipAiState.selected === index}" data-ai-candidate="${index}">
-          <span class="ai-ip-candidate-art">
-            <img src="${candidate.url}" alt="AI 生成的 IP 形象方案 ${letters[index] || index + 1}" loading="lazy">
-            <span class="ai-ip-candidate-check" aria-hidden="true">✓</span>
-          </span>
-          <span class="ai-ip-candidate-foot">
-            <b>方案 ${letters[index] || index + 1}</b>
-            <span>${escapeHtml(candidate.size || '1K')} · ${escapeHtml((candidate.format || 'png').toUpperCase())}</span>
-          </span>
-        </button>`
+        (candidate, index) => {
+          const isSelected = ipAiState.selected.has(index);
+          const order = selected.indexOf(index);
+          const letter = letters[candidate.variantIndex ?? index] || String(index + 1);
+          return `
+          <button class="ai-ip-candidate${isSelected ? ' is-selected' : ''}" type="button" role="option" aria-selected="${isSelected}" data-ai-candidate="${index}">
+            <span class="ai-ip-candidate-art">
+              <img src="${candidate.url}" alt="AI 生成的 IP 形象方案 ${letter}" loading="lazy">
+              <span class="ai-ip-candidate-check" aria-hidden="true">${order >= 0 ? order + 1 : '✓'}</span>
+            </span>
+            <span class="ai-ip-candidate-foot">
+              <b>方案 ${letter}</b>
+              <span>${isSelected ? `已选 ${order + 1}` : '点击使用'}</span>
+            </span>
+          </button>`;
+        }
       )
       .join('');
     if (els.ipCandidateState) {
-      els.ipCandidateState.textContent = ipAiState.selected >= 0
-        ? `已选方案 ${letters[ipAiState.selected] || ipAiState.selected + 1}`
-        : `${candidates.length} 个方案 · 待选择`;
+      els.ipCandidateState.textContent = selected.length
+        ? `已选 ${selected.length} / ${candidates.length} 个`
+        : `${candidates.length} 个方案 · ${candidates.length < 3 ? `还缺 ${3 - candidates.length} 个` : '点击卡片直接使用'}`;
     }
-    if (els.confirmIpCandidate) els.confirmIpCandidate.disabled = ipAiState.selected < 0;
-    if (els.optimizeIpCandidate) els.optimizeIpCandidate.disabled = ipAiState.selected < 0;
+    if (els.optimizeIpCandidate) els.optimizeIpCandidate.disabled = candidates.length === 0;
+    if (els.selectAllIpCandidates) {
+      els.selectAllIpCandidates.disabled = candidates.length < 2;
+      els.selectAllIpCandidates.textContent = `保留 ${candidates.length} 个`;
+    }
+    if (els.regenerateIpCandidates) {
+      els.regenerateIpCandidates.textContent = candidates.length < 3
+        ? `补生成缺少的 ${3 - candidates.length} 个`
+        : '换 3 个';
+    }
   }
 
   function selectAiIpCandidate(index) {
-    if (!ipAiState.candidates[index]) return;
-    ipAiState.selected = index;
+    if (isBusy() || !ipAiState.candidates[index]) return;
+    ipAiState.selected = new Set([index]);
+    ipAiState.focused = index;
     renderAiIpCandidates();
+    confirmAiIpCandidate();
   }
 
-  async function generateAiIpCandidates({ reference = '', refine = '' } = {}) {
-    if (ipAiState.busy) return;
+  function selectAllAiIpCandidates() {
+    if (isBusy() || ipAiState.candidates.length < 2) return;
+    ipAiState.selected = new Set(ipAiState.candidates.map((candidate, index) => candidate ? index : -1).filter((index) => index >= 0).slice(0, 3));
+    ipAiState.focused = selectedCandidateIndices()[0] ?? -1;
+    renderAiIpCandidates();
+    confirmAiIpCandidate();
+  }
+
+  async function generateAiIpCandidates({ reference = '', refine = '', fillMissing = false } = {}) {
+    if (isBusy()) return;
     if (!imageState.config || !imageState.config.enabled) {
       toast('AI 生图服务没连上，先用本地演示形象');
       generateLocalIp(false);
@@ -1198,10 +1418,27 @@
       toast('先选一个类型，或写一句你想要的形象');
       return;
     }
+    const existing = fillMissing ? [...ipAiState.candidates] : [];
+    const existingVariants = new Set(existing.map((candidate) => candidate.variantIndex));
+    const variantIndices = fillMissing
+      ? [0, 1, 2].filter((index) => !existingVariants.has(index))
+      : [0, 1, 2];
+    if (!variantIndices.length) {
+      renderAiIpCandidates();
+      return;
+    }
+    let prompts;
+    try {
+      prompts = variantIndices.map((index) => buildAiIpPrompt(AI_IP_VARIANTS[index], refine));
+    } catch (error) {
+      toast(error.message || '描述过长，请精简后再生成');
+      return;
+    }
 
     ipAiState.busy = true;
-    ipAiState.selected = -1;
-    ipAiState.candidates = [];
+    ipAiState.selected = new Set();
+    ipAiState.focused = -1;
+    if (!fillMissing) ipAiState.candidates = [];
     const token = ++ipAiState.token;
     state.generatingIp = true;
     els.ipLoading.hidden = false;
@@ -1210,20 +1447,28 @@
     if (els.ipOptimizeForm) els.ipOptimizeForm.hidden = true;
     startAiIpLoadingLines();
     updateStepUi();
+    updateSelectionSummary();
 
-    const prompts = AI_IP_VARIANTS.map((variation) => buildAiIpPrompt(variation, refine));
-    const refs = reference ? [reference] : [];
+    const refs = [
+      ...(state.ipReference ? [state.ipReference.dataUrl] : []),
+      ...(reference ? [reference] : []),
+    ].slice(0, 3);
     const results = await Promise.allSettled(prompts.map((prompt) => requestAiIpImage(prompt, refs)));
     if (token !== ipAiState.token) return;
 
-    ipAiState.candidates = results
-      .filter((result) => result.status === 'fulfilled')
-      .map((result) => result.value);
+    const fulfilled = results
+      .map((result, index) => result.status === 'fulfilled'
+        ? { ...result.value, variantIndex: variantIndices[index] }
+        : null)
+      .filter(Boolean);
+    ipAiState.candidates = [...existing, ...fulfilled]
+      .sort((a, b) => (a.variantIndex ?? 0) - (b.variantIndex ?? 0))
+      .slice(0, 3);
     ipAiState.busy = false;
     state.generatingIp = false;
     clearInterval(state.ipLoadingTimer);
     els.ipLoading.hidden = true;
-    els.generateIpBtn.disabled = !readyForIp();
+    updateSelectionSummary();
 
     if (!ipAiState.candidates.length) {
       const firstError = results.find((result) => result.status === 'rejected');
@@ -1235,7 +1480,10 @@
 
     renderAiIpCandidates();
     updateStepUi();
-    toast(`生成了 ${ipAiState.candidates.length} 个形象方案，选一个吧`);
+    const missing = 3 - ipAiState.candidates.length;
+    toast(missing
+      ? `目前已有 ${ipAiState.candidates.length} 个方案，可点击“补生成缺少的 ${missing} 个”，不会重做已成功的图片`
+      : '3 个形象方案已齐，点击任一方案直接使用，或一键保留 3 个');
     if (els.ipAiCandidates) els.ipAiCandidates.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -1246,16 +1494,133 @@
     return blobToDataUrl(blob);
   }
 
-  async function imageDataUrlToPngWithAlpha(dataUrl) {
+  async function ensureTransparentSticker(dataUrl) {
     const image = await loadImage(dataUrl);
-    const pad = 16;
     const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth + pad * 2;
-    canvas.height = image.naturalHeight + pad * 2;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, pad, pad);
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    const { width, height } = canvas;
+    const pixels = ctx.getImageData(0, 0, width, height);
+    const data = pixels.data;
+    const total = width * height;
+    const cornerIndices = [0, width - 1, (height - 1) * width, total - 1];
+    const cornerColors = cornerIndices.map((index) => {
+      const offset = index * 4;
+      return data[offset + 3] === 0
+        ? [255, 255, 255]
+        : [data[offset], data[offset + 1], data[offset + 2]];
+    });
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+
+    const isEdgeBackground = (index) => {
+      const offset = index * 4;
+      if (data[offset + 3] === 0) return true;
+      const r = data[offset];
+      const g = data[offset + 1];
+      const b = data[offset + 2];
+      const lightNeutral = Math.min(r, g, b) > 188 && Math.max(r, g, b) - Math.min(r, g, b) < 44;
+      if (lightNeutral) return true;
+      return cornerColors.some(([cr, cg, cb]) => {
+        const dr = r - cr;
+        const dg = g - cg;
+        const db = b - cb;
+        return dr * dr + dg * dg + db * db < 62 * 62;
+      });
+    };
+    const enqueue = (index) => {
+      if (index < 0 || index >= total || visited[index] || !isEdgeBackground(index)) return;
+      visited[index] = 1;
+      queue[tail++] = index;
+    };
+
+    for (let x = 0; x < width; x += 1) {
+      enqueue(x);
+      enqueue((height - 1) * width + x);
+    }
+    for (let y = 0; y < height; y += 1) {
+      enqueue(y * width);
+      enqueue(y * width + width - 1);
+    }
+    while (head < tail) {
+      const index = queue[head++];
+      data[index * 4 + 3] = 0;
+      const x = index % width;
+      if (x > 0) enqueue(index - 1);
+      if (x < width - 1) enqueue(index + 1);
+      if (index >= width) enqueue(index - width);
+      if (index < total - width) enqueue(index + width);
+    }
+    ctx.putImageData(pixels, 0, 0);
     return canvas.toDataURL('image/png');
+  }
+
+  async function addExactCaption(dataUrl, caption) {
+    if (!caption) return dataUrl;
+    const image = await loadImage(dataUrl);
+    await document.fonts.ready;
+    await document.fonts.load('400 84px "ZCOOL KuaiLe"').catch(() => {});
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const scale = Math.min(canvas.width, canvas.height) / 1024;
+    let fontSize = 78 * scale;
+    const maxBubbleWidth = canvas.width * 0.46;
+    ctx.font = `400 ${fontSize}px "ZCOOL KuaiLe", "PingFang SC", sans-serif`;
+    const availableTextWidth = maxBubbleWidth - 64 * scale;
+    const measured = ctx.measureText(caption).width;
+    if (measured > availableTextWidth) fontSize *= availableTextWidth / measured;
+    ctx.font = `400 ${fontSize}px "ZCOOL KuaiLe", "PingFang SC", sans-serif`;
+    const textWidth = ctx.measureText(caption).width;
+    const bubbleWidth = Math.min(maxBubbleWidth, Math.max(230 * scale, textWidth + 64 * scale));
+    const bubbleHeight = fontSize * 1.55 + 30 * scale;
+    const x = canvas.width - bubbleWidth - 44 * scale;
+    const y = 44 * scale;
+    const lineWidth = Math.max(2, 6 * scale);
+
+    ctx.save();
+    ctx.fillStyle = '#fffdf7';
+    ctx.strokeStyle = '#1e1b16';
+    ctx.lineWidth = lineWidth;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + bubbleWidth * 0.23, y + bubbleHeight - lineWidth / 2);
+    ctx.lineTo(x + bubbleWidth * 0.16, y + bubbleHeight + 34 * scale);
+    ctx.lineTo(x + bubbleWidth * 0.39, y + bubbleHeight - lineWidth / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    roundedRect(ctx, x, y, bubbleWidth, bubbleHeight, 28 * scale);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1e1b16';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `400 ${fontSize}px "ZCOOL KuaiLe", "PingFang SC", sans-serif`;
+    ctx.fillText(caption, x + bubbleWidth / 2, y + bubbleHeight / 2 + 3 * scale);
+    ctx.restore();
+    return canvas.toDataURL('image/png');
+  }
+
+  async function processGeneratedStaticImage(sourceUrl, caption, transparent, originalFormat) {
+    if (!caption && !transparent) {
+      return { url: sourceUrl, format: originalFormat, size: '' };
+    }
+    let dataUrl = await fetchImageDataUrl(sourceUrl);
+    if (transparent) dataUrl = await ensureTransparentSticker(dataUrl);
+    if (caption) dataUrl = await addExactCaption(dataUrl, caption);
+    const image = await loadImage(dataUrl);
+    return {
+      url: dataUrl,
+      format: 'png',
+      size: `${image.naturalWidth}x${image.naturalHeight}`,
+    };
   }
 
   function makeAiCharacter(ip, image, style) {
@@ -1291,97 +1656,103 @@
     };
   }
 
-  async function confirmAiIpCandidate() {
-    if (ipAiState.selected < 0 || ipAiState.busy) return;
-    const candidate = ipAiState.candidates[ipAiState.selected];
-    if (!candidate) return;
-    ipAiState.busy = true;
-    if (els.confirmIpCandidate) {
-      els.confirmIpCandidate.disabled = true;
-      els.confirmIpCandidate.textContent = '正在采用…';
+  async function buildAiIpFromCandidate(candidate, selectionIndex, selectionTotal) {
+    if (els.ipLoading) {
+      els.ipLoading.hidden = false;
+      els.ipLoadingText.textContent = `正在本地去背 ${selectionIndex + 1} / ${selectionTotal}，保留角色内部颜色…`;
     }
+    let dataUrl;
     try {
-      let dataUrl = await fetchImageDataUrl(candidate.url);
-      try {
-        if (els.ipLoading) {
-          els.ipLoading.hidden = false;
-          els.ipLoadingText.textContent = '正在把角色从背景里抠出来…';
-        }
-        const cutoutPrompt = `保留参考图中的原创角色，保持脸型、五官、配色、姿势和粗黑描边不变，只把纯色背景去掉，输出边缘干净的透明 PNG 贴纸；不要重新设计角色，不要加入文字、阴影、边框或其他元素。`;
-        const referencePng = await imageDataUrlToPngWithAlpha(dataUrl);
-        const cutout = await requestAiIpImage(cutoutPrompt, [referencePng], true);
-        dataUrl = await fetchImageDataUrl(cutout.url);
-        if (els.ipLoading) els.ipLoading.hidden = true;
-      } catch (error) {
-        if (els.ipLoading) els.ipLoading.hidden = true;
-        console.warn('[1moji] AI IP transparent cutout failed', error);
+      dataUrl = await ensureTransparentSticker(candidate.url);
+    } finally {
+      if (els.ipLoading) els.ipLoading.hidden = true;
+    }
+
+    const style = primaryStyle() || { name: '手绘', en: 'HAND', palette: ['#f9e5a6', '#f5c6cf', '#c6dcf1'] };
+    const entity = entityById(state.entity);
+    const desc = state.customDesc.trim();
+    const baseName = defaultAiIpName();
+    const suffix = selectionTotal > 1 ? `·${String.fromCharCode(65 + selectionIndex)}` : '';
+    const name = Array.from(`${baseName}${suffix}`).slice(0, 12).join('');
+    const tags = [
+      themeName(),
+      style.name,
+      ...selectedPersonalities().map((item) => item.name).slice(0, 2),
+      entity ? entity.name : '',
+    ].filter(Boolean).slice(0, 4);
+    const ip = {
+      base: 'ai',
+      poseId: 'pose-1',
+      name,
+      aiImage: dataUrl,
+      image: dataUrl,
+      visual: 'hand',
+      styleName: style.name,
+      styleId: style.id || '',
+      styleEn: style.en || 'AI',
+      palette: style.palette || ['#f9e5a6', '#f5c6cf', '#c6dcf1'],
+      topicName: themeName(),
+      topicId: state.theme,
+      entityName: entity ? entity.name : '',
+      entityEn: entity ? entity.en : '',
+      entityId: entity ? entity.id : '',
+      tags,
+      tagline: desc || '一个按你的描述重新生成的原创 IP。',
+      custom: desc,
+      badge: `AI · ${style.en || 'ORIGINAL'}`,
+      createdAt: Date.now() + selectionIndex,
+      id: `ip-ai-${Date.now().toString(36)}-${(idCounter += 1)}`,
+    };
+    ip.aiCharacter = makeAiCharacter(ip, dataUrl, style);
+    return ip;
+  }
+
+  async function confirmAiIpCandidate() {
+    const selected = selectedCandidateIndices();
+    if (!selected.length || isBusy()) return;
+    const candidates = selected.map((index) => ipAiState.candidates[index]);
+    ipAiState.busy = true;
+    updateSelectionSummary();
+    try {
+      const ips = [];
+      for (let index = 0; index < candidates.length; index += 1) {
+        ips.push(await buildAiIpFromCandidate(candidates[index], index, candidates.length));
       }
-      const style = primaryStyle() || { name: '手绘', en: 'HAND', palette: ['#f9e5a6', '#f5c6cf', '#c6dcf1'] };
-      const entity = entityById(state.entity);
-      const desc = state.customDesc.trim();
-      const name = defaultAiIpName();
-      const tags = [
-        themeName(),
-        style.name,
-        ...selectedPersonalities().map((item) => item.name).slice(0, 2),
-        entity ? entity.name : '',
-      ].filter(Boolean).slice(0, 4);
-      const ip = {
-        base: 'ai',
-        poseId: 'pose-1',
-        name,
-        aiImage: dataUrl,
-        image: dataUrl,
-        visual: 'hand',
-        styleName: style.name,
-        styleId: style.id || '',
-        styleEn: style.en || 'AI',
-        palette: style.palette || ['#f9e5a6', '#f5c6cf', '#c6dcf1'],
-        topicName: themeName(),
-        topicId: state.theme,
-        entityName: entity ? entity.name : '',
-        entityEn: entity ? entity.en : '',
-        entityId: entity ? entity.id : '',
-        tags,
-        tagline: desc || '一个按你的描述重新生成的原创 IP。',
-        custom: desc,
-        badge: `AI · ${style.en || 'ORIGINAL'}`,
-        createdAt: Date.now(),
-        id: `ip-ai-${Date.now().toString(36)}-${(idCounter += 1)}`,
-      };
-      ip.aiCharacter = makeAiCharacter(ip, dataUrl, style);
-      state.ip = ip;
+      state.ipVariants = ips;
+      state.ip = ips[0];
       state.mode = null;
       state.result = null;
-      state.packName = `${name}的日常`;
+      state.packName = `${ips[0].name}的日常`;
       state.combos = [];
       state.comboEmotion = '';
       state.comboAction = '';
       state.comboCaption = '';
+      comboAutoQueue.length = 0;
       if (els.packName) els.packName.value = state.packName;
       if (els.packCaptions) els.packCaptions.value = '';
       els.ipAiCandidates.hidden = true;
       els.ipResult.hidden = false;
-      if (els.aiIpName) els.aiIpName.value = name;
+      if (els.aiIpName) els.aiIpName.value = ips[0].name;
       renderIp();
       resetVideoPanel();
       resetImagePanel();
       renderComboChips();
       syncComboState();
       syncUi();
-      toast('IP 形象确定了，已为你打开静态 / 动态选择');
-      setTimeout(() => {
-        if (els.stepMode) els.stepMode.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else if (els.ipResult) els.ipResult.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 260);
+      const savedResults = await Promise.all(ips.map((ip) => saveIpProject(ip)));
+      const savedCount = savedResults.filter(Boolean).length;
+      toast(savedCount === ips.length
+        ? `已保留 ${ips.length} 个 IP 形象并存进我的创作，可点击缩略图切换主角`
+        : `已保留 ${ips.length} 个形象，其中 ${savedCount} 个已存进我的创作`);
     } catch (error) {
       toast(`采用失败：${error.message || '再试一次'}`);
     } finally {
       ipAiState.busy = false;
-      if (els.confirmIpCandidate) {
-        els.confirmIpCandidate.textContent = '就用这个形象';
-        els.confirmIpCandidate.disabled = ipAiState.selected < 0;
+      if (els.ipAiCandidates && !els.ipAiCandidates.hidden) {
+        renderAiIpCandidates();
       }
+      updateSelectionSummary();
+      updateStepUi();
     }
   }
 
@@ -1408,7 +1779,7 @@
   }
 
   async function handleRegenerateIp() {
-    if (ipAiState.busy) return;
+    if (isBusy()) return;
     if (state.ip && state.ip.base === 'ai') {
       if (!imageState.config || !imageState.config.enabled) {
         toast('AI 生图服务没连上');
@@ -1450,7 +1821,9 @@
       els.ipReadyNote.textContent = `还差：${missing.join(' / ')}`;
       els.ipHint.textContent = `先完成${missing.join('、')}`;
     }
-    els.generateIpBtn.disabled = !readyForIp() || state.generatingIp;
+    els.generateIpBtn.disabled = !readyForIp() || isBusy();
+    els.randomDesc.disabled = isBusy();
+    els.customDesc.readOnly = isBusy();
   }
 
   function updateStepUi() {
@@ -1482,7 +1855,7 @@
     els.themeState.textContent = hasTheme() ? '已选 1 / 1' : '0 / 1';
     els.styleState.textContent = `${totalStyles()} / 5`;
     els.personalityState.textContent = `${state.personalities.size} / 5`;
-    els.ipState.textContent = state.generatingIp ? '正在生成…' : state.ip ? `${state.ip.name} 已生成` : ipAiState.candidates.length ? `${ipAiState.candidates.length} 个方案待选` : '待生成';
+    els.ipState.textContent = state.generatingIp ? '正在生成…' : state.ip ? `${(state.ipVariants || []).length || 1} 个形象已保留` : ipAiState.candidates.length ? `${ipAiState.candidates.length} 个方案待选` : '待生成';
     els.modeState.textContent = !state.ip ? '先生成 IP' : state.mode ? (state.mode === 'static' ? '静态表情包' : '动态表情包') : '选一个';
     els.packState.textContent = !state.mode ? '先选类型' : state.generatingPack ? '正在生成…' : state.result ? '整套已生成' : state.combos.length ? `已选 ${state.combos.length} 组` : '待添加组合';
 
@@ -1548,12 +1921,19 @@
     els.packStale.hidden = !result || !result.stale;
     els.downloadPackBtn.disabled = !result;
     els.regeneratePackBtn.disabled = !result || state.generatingPack;
-    els.savePackBtn.disabled = !result || result.saved;
-    els.savePackLabel.textContent = result && result.saved ? '已存进我的创作' : '存进我的创作';
+    els.savePackBtn.disabled = !result || result.saved || result.saving;
+    els.savePackLabel.textContent = result && result.saving ? '保存中…' : result && result.saved ? '已存进我的创作' : '存进我的创作';
     els.downloadPackLabel.textContent = result && result.mode === 'dynamic' ? '下载动态演示' : '下载整套预览图';
   }
 
+  function discardStaleAiDescription() {
+    if (!state.descAiKey || state.descAiKey === descriptionSelectionKey()) return;
+    // AI 描述内嵌了生成时的参数；参数变化后不能与新参数混用。
+    setIpDescription('', false);
+  }
+
   function syncUi() {
+    discardStaleAiDescription();
     syncChoiceClasses();
     updateSelectionSummary();
     updateModeUi();
@@ -1616,7 +1996,18 @@
     return null;
   }
 
+  function rebuildUsedComboTags() {
+    const used = { emotion: new Set(), action: new Set(), caption: new Set() };
+    state.combos.forEach((combo) => {
+      used.emotion.add(combo.emotion);
+      used.action.add(combo.action);
+      if (combo.caption) used.caption.add(combo.caption);
+    });
+    state.usedComboTags = used;
+  }
+
   function renderComboChips() {
+    rebuildUsedComboTags();
     const selected = {
       emotion: state.comboEmotion,
       action: state.comboAction,
@@ -1633,8 +2024,9 @@
       box.innerHTML = comboOptions(kind)
         .map((value, index) => {
           const isSelected = selected[kind] === value;
-          const locked = isSelected;
-          return `<button class="combo-chip${isSelected ? ' is-selected' : ''}" type="button" data-combo-kind="${kind}" data-combo-value="${escapeHtml(value)}" style="--chip-i:${index}"${locked ? ' disabled aria-disabled="true"' : ''}>
+          const isUsed = state.usedComboTags[kind] && state.usedComboTags[kind].has(value);
+          const locked = isSelected || isUsed;
+          return `<button class="combo-chip${isSelected ? ' is-selected' : ''}${isUsed && !isSelected ? ' is-used' : ''}" type="button" data-combo-kind="${kind}" data-combo-value="${escapeHtml(value)}" style="--chip-i:${index}"${locked ? ' disabled aria-disabled="true"' : ''} title="${isUsed && !isSelected ? '已添加过组合' : isSelected ? '当前已选，可换选或重选' : '点击选择'}">
             <span>${escapeHtml(value)}</span>
           </button>`;
         })
@@ -1642,7 +2034,123 @@
     });
   }
 
+  function latestComboRecord(combo) {
+    const records = state.mode === 'dynamic' ? videoState.items : imageState.items;
+    const key = comboKey(combo);
+    const activeIpId = state.ip ? state.ip.id : '';
+    for (let index = records.length - 1; index >= 0; index -= 1) {
+      const record = records[index];
+      const matchesIp = record.ipId ? record.ipId === activeIpId : (state.ipVariants || []).length <= 1;
+      if (matchesIp && comboKey(record.combo) === key) return record;
+    }
+    return null;
+  }
+
+  function comboGenerationState(combo) {
+    const key = comboKey(combo);
+    if (state.mode === 'dynamic') {
+      const pending = comboKey(videoState.pendingCombo) === key;
+      return {
+        busy: pending && videoBusy(),
+        queued: comboAutoQueue.some((entry) => entry.combo === combo),
+        error: pending && videoState.status === 'error' ? videoState.error : '',
+      };
+    }
+    const pending = imageState.comboKey === key;
+    return {
+      busy: pending && imageBusy(),
+      queued: comboAutoQueue.some((entry) => entry.combo === combo),
+      error: pending && imageState.status === 'error' ? imageState.error : '',
+    };
+  }
+
+  function comboCardBody(combo, index) {
+    const key = comboKey(combo);
+    const record = latestComboRecord(combo);
+    const generation = comboGenerationState(combo);
+    const otherBusy = videoBusy() || imageBusy() || state.generatingPack;
+    const disabled = otherBusy ? ' disabled aria-disabled="true"' : '';
+    const regenerateLabel = record ? '重新生成' : generation.error ? '重试生成' : '';
+
+    if (generation.queued) {
+      return `
+        <div class="combo-item-working is-queued" role="status">
+          <span class="combo-item-generate-spark" aria-hidden="true">✷</span>
+          <strong>已加入自动生成</strong>
+          <p>等待上一组完成，无需再点击</p>
+          <small>轮到这组时会自动显示生成进度</small>
+        </div>`;
+    }
+
+    if (generation.busy) {
+      return `
+        <div class="combo-item-working" role="status">
+          <span class="combo-item-generate-spark" aria-hidden="true">✷</span>
+          <strong>正在生成${state.mode === 'dynamic' ? '高清短片' : '高清图片'}</strong>
+          <p data-inline-progress="${escapeHtml(key)}">正在准备请求…</p>
+          <div class="combo-item-progress" aria-hidden="true"><span data-inline-bar="${escapeHtml(key)}"></span></div>
+          <small>不用往下翻，完成后会在这里显示</small>
+        </div>`;
+    }
+
+    if (record) {
+      const isVideo = state.mode === 'dynamic';
+      const meta = isVideo
+        ? `${record.duration} 秒 · ${escapeHtml(record.resolution)} · MP4 原版`
+        : `${escapeHtml(record.size)} · ${escapeHtml(record.format.toUpperCase())} · 原版`;
+      return `
+        <div class="combo-item-preview${isVideo ? ' is-video' : ''}">
+          ${isVideo
+            ? `<video src="${escapeHtml(record.url)}"${record.poster ? ` poster="${escapeHtml(record.poster)}"` : ''} controls playsinline preload="metadata" aria-label="${escapeHtml(comboSummary(combo))}"></video>`
+            : `<img src="${escapeHtml(record.url)}" alt="${escapeHtml(comboSummary(combo))}" loading="lazy">`}
+        </div>
+        <div class="combo-item-result-meta"><span>✓ 已完成</span><small>${meta}</small></div>
+        <div class="combo-item-actions">
+          <button class="is-download" type="button" data-combo-download="${record.uid}">原版下载</button>
+          <button type="button" data-generate-combo="${index}"${disabled}>${regenerateLabel}</button>
+        </div>`;
+    }
+
+    if (generation.error) {
+      return `
+        <div class="combo-item-error" role="alert">
+          <strong>这次没生成成功</strong>
+          <p>${escapeHtml(generation.error)}</p>
+        </div>
+        <div class="combo-item-actions">
+          <button class="is-generate" type="button" data-generate-combo="${index}"${disabled}>${regenerateLabel}</button>
+        </div>`;
+    }
+
+    const settings = state.mode === 'dynamic'
+      ? `FAL · ${els.aiVideoDuration.value || 2} 秒 · ${els.aiVideoResolution.value || '768P'}`
+      : `FLUX.2 Pro · auto · ${els.aiImageBackground.value === 'transparent' ? '高清 PNG' : '高清 JPEG'}`;
+    return `
+      <button class="combo-item-generate" type="button" data-generate-combo="${index}"${disabled} aria-label="生成第 ${index + 1} 个组合：${escapeHtml(comboSummary(combo))}">
+        <span class="combo-item-generate-spark" aria-hidden="true">✷</span>
+        <strong>${state.mode === 'dynamic' ? '生成高清短片' : '生成高清图片'}</strong>
+        <small>${escapeHtml(settings)}</small>
+        <em>在这里生成 · 不用往下滑</em>
+      </button>`;
+  }
+
+  function updateComboProgress(percent, text, key) {
+    if (!els.comboList || !key) return;
+    $$('[data-inline-progress]', els.comboList).forEach((element) => {
+      if (element.dataset.inlineProgress === key) element.textContent = text;
+    });
+    $$('[data-inline-bar]', els.comboList).forEach((element) => {
+      if (element.dataset.inlineBar === key) element.style.width = `${Math.max(2, Math.min(96, percent))}%`;
+    });
+  }
+
   function renderComboSelection() {
+    if (els.comboActiveIp) {
+      const count = (state.ipVariants || []).length;
+      els.comboActiveIp.textContent = state.ip
+        ? `当前主角：${state.ip.name}${count > 1 ? ` · 共 ${count} 个形象，可在上方点击缩略图切换` : ''}`
+        : '';
+    }
     const slots = {
       emotion: [els.comboEmotionSlot, state.comboEmotion, '表情 · 必选未选'],
       action: [els.comboActionSlot, state.comboAction, '动作 · 必选未选'],
@@ -1663,11 +2171,18 @@
     if (els.comboEmpty) {
       els.comboEmpty.hidden = state.combos.length > 0;
     }
+    if (els.comboStaticAiSettings) els.comboStaticAiSettings.hidden = state.mode !== 'static';
+    if (els.comboDynamicAiSettings) els.comboDynamicAiSettings.hidden = state.mode !== 'dynamic';
+    if (els.comboDirectNote) {
+      els.comboDirectNote.textContent = state.mode === 'dynamic'
+        ? '每张卡片独立调用 FAL，默认 2 秒 / 768P；预览与下载均为 MP4 原版，按生成时长计费。'
+        : '每张卡片独立调用 fal FLUX.2 Pro Edit，输出高清 PNG；预览与下载均使用原始图片，生成会消耗 fal 额度。';
+    }
     if (els.comboList) {
       els.comboList.innerHTML = state.combos
         .map(
           (combo, index) => `
-          <article class="combo-item" style="--combo-i:${index}">
+          <article class="combo-item" data-combo-card="${index}" style="--combo-i:${index}">
             <div class="combo-item-head">
               <span class="combo-item-no">${String(index + 1).padStart(2, '0')}</span>
               <div class="combo-item-chips">
@@ -1678,11 +2193,7 @@
               </div>
               <button class="combo-item-remove" type="button" data-remove-combo="${index}" aria-label="删除第 ${index + 1} 个组合">×</button>
             </div>
-            <button class="combo-item-generate" type="button" data-generate-combo="${index}"${state.generatingPack ? ' disabled' : ''} aria-label="生成第 ${index + 1} 个组合：${escapeHtml(combo.emotion)}${escapeHtml(combo.action)}">
-              <span class="combo-item-generate-spark" aria-hidden="true">✷</span>
-              <strong>生成</strong>
-              <small>${state.mode === 'dynamic' ? '动态表情 · 按此组合' : '静态表情 · 按此组合'}</small>
-            </button>
+            ${comboCardBody(combo, index)}
           </article>`
         )
         .join('');
@@ -1714,7 +2225,7 @@
     if (els.comboPackName && document.activeElement !== els.comboPackName) {
       els.comboPackName.value = state.packName || '';
     }
-    if (els.comboOutputSize) els.comboOutputSize.value = String(state.outputSize || 240);
+    if (els.comboOutputSize) els.comboOutputSize.value = String(state.outputSize || 1024);
     const binding = comboSummary(activeCombo());
     if (els.aiImageCombo) els.aiImageCombo.textContent = binding;
     if (els.aiVideoCombo) els.aiVideoCombo.textContent = binding;
@@ -1729,11 +2240,38 @@
     if (els.outputSize) els.outputSize.value = String(state.outputSize);
     updateCover();
     updatePackUi();
+    renderComboChips();
     renderComboSelection();
     updateStepUi();
     markPackStale();
     renderVideoUi();
     renderImageUi();
+  }
+
+  function processComboQueue() {
+    if (videoBusy() || imageBusy() || state.generatingPack) return;
+    while (comboAutoQueue.length) {
+      const next = comboAutoQueue.shift();
+      if (!next || next.mode !== state.mode || !state.combos.includes(next.combo)) continue;
+      if (next.mode === 'dynamic') generateVideo(next.combo);
+      else generateImage(next.combo);
+      return;
+    }
+  }
+
+  function queueComboGeneration(combo) {
+    if (!combo || !state.mode || latestComboRecord(combo)) return;
+    if (comboAutoQueue.some((entry) => entry.combo === combo && entry.mode === state.mode)) return;
+    const pendingKey = state.mode === 'dynamic' ? comboKey(videoState.pendingCombo) : imageState.comboKey;
+    if (pendingKey === comboKey(combo) && (videoBusy() || imageBusy())) return;
+    comboAutoQueue.push({ combo, mode: state.mode });
+    renderComboSelection();
+    processComboQueue();
+  }
+
+  function queueCombosForCurrentMode() {
+    state.combos.forEach((combo) => queueComboGeneration(combo));
+    processComboQueue();
   }
 
   function addCombo(silent = false) {
@@ -1752,17 +2290,19 @@
       if (!silent) toast(`最多添加 ${COMBO_MAX} 个组合`);
       return false;
     }
-    state.combos.push({
+    const combo = {
       emotion: state.comboEmotion,
       action: state.comboAction,
       caption: state.comboCaption,
-    });
+    };
+    state.combos.push(combo);
     // 添加后清空编辑槽，下一组可以重新选择；activeCombo 会回退到刚添加的组合。
     state.comboEmotion = '';
     state.comboAction = '';
     state.comboCaption = '';
     renderComboChips();
     syncComboState();
+    if (!silent) queueComboGeneration(combo);
     return true;
   }
 
@@ -1874,7 +2414,7 @@
       await document.fonts.load('400 84px "ZCOOL KuaiLe"').catch(() => {});
       const char = charById(state.ip.base);
       const items = [];
-      const videoSize = Math.min(512, Math.max(240, Number(state.outputSize) || 240));
+      const videoSize = Math.min(512, Math.max(240, Number(state.outputSize) || 1024));
       for (let i = 0; i < captions.length; i += 1) {
         const combo = sourceCombos[i];
         els.packLoadingText.textContent = state.mode === 'dynamic'
@@ -1886,7 +2426,8 @@
           id: `item-${i}`,
           label: combo ? (combo.caption || `${combo.emotion} · ${combo.action}`) : captions[i],
           canvas,
-          thumb: scaledCanvas(canvas, 480).toDataURL('image/png'),
+          // 预览保留 1024px 原画布；下载时才按所选尺寸缩放，避免卡片放大后发糊。
+          thumb: canvas.toDataURL('image/png'),
           videoBlob: null,
           videoUrl: '',
         };
@@ -1919,7 +2460,7 @@
         name,
         ipName: state.ip.name,
         mode: state.mode,
-        outputSize: Number(state.outputSize) || 240,
+        outputSize: Number(state.outputSize) || 1024,
         items,
         coverDataUrl,
         sheetBlob,
@@ -1935,7 +2476,10 @@
       state.generatingPack = false;
       clearInterval(state.packLoadingTimer);
       syncUi();
-      toast(Number.isInteger(comboIndex) ? `第 ${comboIndex + 1} 个组合生成好了` : `整套表情生成好了，共 ${items.length} 枚，之前的组合已保留`);
+      await savePack();
+      toast(Number.isInteger(comboIndex)
+        ? `第 ${comboIndex + 1} 个组合已生成，并收进当前 IP`
+        : `整套表情已生成，共 ${items.length} 枚，并收进当前 IP`);
       setTimeout(() => els.packResult.scrollIntoView({ behavior: 'smooth', block: 'start' }), 160);
     } catch (error) {
       console.error(error);
@@ -2649,7 +3193,7 @@
       toast('这一枚动效已开始下载');
       return;
     }
-    const size = state.result.outputSize || 240;
+    const size = state.result.outputSize || 1024;
     const blob = await canvasToBlob(scaledCanvas(item.canvas, size));
     if (blob) {
       downloadBlob(blob, `${sanitizeName(state.result.name)}-${sanitizeName(item.label)}-${size}.png`);
@@ -2661,31 +3205,201 @@
     }
   }
 
-  function savePack() {
-    if (!state.result || state.result.saved) return;
-    const result = state.result;
-    const record = {
-      id: result.id,
-      characterId: state.ip.base,
-      characterName: result.ipName,
-      caption: result.name,
-      title: result.name,
-      dataUrl: result.coverDataUrl,
-      size: Math.round((result.coverDataUrl.length * 3) / 4),
-      createdAt: Date.now(),
-    };
-    const saved = M.saveCreation(record);
-    if (!saved.ok) {
-      toast('浏览器存储已满，先清空一些旧保存吧');
-      return;
-    }
-    result.saved = true;
-    els.savePackBtn.disabled = true;
-    els.savePackLabel.textContent = '已存进我的创作';
-    toast('整套表情已存进我的创作', { label: '去我的创作', href: 'creations.html#saved' });
+  function generatedPackId(ip, mode) {
+    return `pack-live-${ip.id}-${mode}`;
   }
 
-  /* ---------------- AI video (TokenHub · MiniMax Video H3 Lite) ---------------- */
+  async function imageUrlToPackDataUrl(url) {
+    const image = await loadImage(url);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 900 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const webp = canvas.toDataURL('image/webp', 0.94);
+    const dataUrl = webp.startsWith('data:image/webp')
+      ? webp
+      : canvas.toDataURL('image/png');
+    return dataUrl;
+  }
+
+  async function upsertGeneratedPackItem(mode, item) {
+    if (!state.ip) return false;
+    await saveIpProject(state.ip);
+    const ip = state.ip;
+    const id = generatedPackId(ip, mode);
+    const existing = M.getSaved().find((record) => record.id === id);
+    const items = existing && Array.isArray(existing.items) ? [...existing.items] : [];
+    const at = items.findIndex((entry) => entry.key === item.key);
+    if (at >= 0) items.splice(at, 1, { ...items[at], ...item });
+    else items.push(item);
+    const title = `${ip.name} · ${mode === 'dynamic' ? '动态表情包' : '静态表情包'}`;
+    const record = {
+      id,
+      kind: 'pack',
+      ipId: ip.id,
+      characterId: ip.base,
+      characterName: ip.name,
+      caption: title,
+      title,
+      mode,
+      items,
+      createdAt: existing ? existing.createdAt : Date.now(),
+      updatedAt: Date.now(),
+    };
+    const result = M.upsertCreation(record);
+    if (!result.ok) throw new Error('浏览器存储已满');
+    return true;
+  }
+
+  async function autoSaveGeneratedImage(imageRecord, combo) {
+    if (!state.ip || !imageRecord || !combo) return;
+    try {
+      const dataUrl = await imageUrlToPackDataUrl(imageRecord.url);
+      await upsertGeneratedPackItem('static', {
+        key: comboKey(combo),
+        id: imageRecord.uid,
+        label: comboSummary(combo),
+        dataUrl,
+      });
+    } catch (error) {
+      console.warn('[1moji] generated image could not be added to the IP pack', error);
+    }
+  }
+
+  async function autoSaveGeneratedVideo(item, blob) {
+    if (!state.ip || !item) return;
+    try {
+      let poster = '';
+      if (item.poster) {
+        try {
+          poster = await imageUrlToPackDataUrl(item.poster);
+        } catch (error) {
+          poster = item.poster;
+        }
+      }
+      let videoDataUrl = '';
+      if (blob && blob.size <= 2 * 1024 * 1024) {
+        try {
+          videoDataUrl = await blobToDataUrl(blob);
+        } catch (error) {
+          videoDataUrl = '';
+        }
+      }
+      await upsertGeneratedPackItem('dynamic', {
+        key: comboKey(item.combo || {}),
+        id: item.uid,
+        label: comboSummary(item.combo),
+        dataUrl: poster,
+        videoDataUrl,
+        videoType: blob ? blob.type : '',
+        videoId: item.creationId || '',
+      });
+    } catch (error) {
+      console.warn('[1moji] generated video could not be added to the IP pack', error);
+    }
+  }
+
+  async function savedIpThumb(ip) {
+    try {
+      const src = ip.aiImage || stickerById(ip.base, ip.poseId).src;
+      const image = await loadImage(src);
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 960;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#fbf8ef';
+      ctx.fillRect(0, 0, 960, 960);
+      const scale = Math.min(900 / image.naturalWidth, 900 / image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
+      ctx.drawImage(image, (960 - width) / 2, (960 - height) / 2, width, height);
+      return canvas.toDataURL('image/png');
+    } catch (error) {
+      return '';
+    }
+  }
+
+  async function saveIpProject(ip = state.ip) {
+    if (!ip) return false;
+    const ipImage = await savedIpThumb(ip);
+    const original = ip.aiImage || stickerById(ip.base, ip.poseId).src;
+    const record = {
+      id: ip.id,
+      kind: 'ip',
+      characterId: ip.base,
+      characterName: ip.name,
+      caption: ip.name,
+      title: ip.name,
+      ipImage,
+      ipOriginal: original,
+      dataUrl: ipImage || original,
+      tags: ip.tags || [],
+      tagline: ip.tagline || '',
+      createdAt: ip.createdAt || Date.now(),
+    };
+    return M.upsertCreation(record).ok;
+  }
+
+  async function savePack() {
+    if (!state.result || state.result.saved || state.result.saving) return;
+    const result = state.result;
+    result.saving = true;
+    try {
+      const items = await Promise.all(result.items.map(async (item) => {
+        const savedItem = {
+          id: item.id,
+          label: item.label,
+          dataUrl: item.thumb,
+        };
+        if (item.videoBlob && item.videoBlob.size < 800 * 1024) {
+          try {
+            savedItem.videoDataUrl = await blobToDataUrl(item.videoBlob);
+          } catch (error) {
+            // The static frame is still enough to display the complete set.
+          }
+        }
+        return savedItem;
+      }));
+      await saveIpProject(state.ip);
+      const record = {
+        id: result.id,
+        kind: 'pack',
+        ipId: state.ip.id,
+        characterId: state.ip.base,
+        characterName: result.ipName,
+        caption: result.name,
+        title: result.name,
+        dataUrl: result.coverDataUrl,
+        ipImage: await savedIpThumb(state.ip),
+        ipOriginal: state.ip.aiImage || stickerById(state.ip.base, state.ip.poseId).src,
+        items,
+        mode: result.mode,
+        outputSize: result.outputSize,
+        size: Math.round((result.coverDataUrl.length * 3) / 4),
+        createdAt: Date.now(),
+      };
+      const saved = M.upsertCreation(record);
+      if (!saved.ok) {
+        toast('浏览器存储已满，先清空一些旧保存吧');
+        return;
+      }
+      result.saved = true;
+      els.savePackBtn.disabled = true;
+      els.savePackLabel.textContent = '已存进我的创作';
+      toast('整套表情已存进我的创作', { label: '去我的创作', href: 'creations.html#saved' });
+    } finally {
+      result.saving = false;
+      updatePackUi();
+    }
+  }
+
+  /* ---------------- AI video (fal · MiniMax H3 Max Turbo) ---------------- */
 
   function videoBusy() {
     return (
@@ -2784,7 +3498,7 @@
     const entity = entityById(state.entity)?.name || '';
     const styles = selectedStyles().map((style) => style.name).slice(0, 3).join('、');
     const appearance = promptAppearanceText();
-    const seconds = Number(duration) || Number(els.aiVideoDuration && els.aiVideoDuration.value) || 4;
+    const seconds = Number(duration) || Number(els.aiVideoDuration && els.aiVideoDuration.value) || 2;
     const captionRule = combo.caption
       ? `文案：画面中必须出现且只出现“${combo.caption}”这段文案，逐字一致，不增字、不减字、不改写；文案配合“${combo.emotion}”表情和“${combo.action}”动作，放在清晰的气泡或标题中。`
       : '文案：本组合没有文案，不要添加任何文字。';
@@ -2880,18 +3594,23 @@
     }
     if (!cfg.enabled) {
       hint.classList.add('is-warn');
-      hint.textContent =
-        cfg.reason === 'missing_key'
-          ? '还没有配置 TokenHub API Key：把 .env.example 复制成 .env 并填入 TOKENHUB_API_KEY，然后重启服务。'
-          : '当前启动方式关闭了视频接口（公网预览不转发 API Key）。本机请用 start.command。';
+      const missingKey = cfg.provider === 'tokenhub'
+        ? '还没有配置 TokenHub API Key：在 .env 里填入 TOKENHUB_API_KEY，然后重启服务。'
+        : '还没有配置 fal API Key：在 .env 里填入 FAL_KEY，然后重启服务。';
+      hint.textContent = cfg.reason === 'missing_key'
+        ? missingKey
+        : '当前启动方式关闭了视频接口（公网预览不转发 API Key）。本机请用 start.command。';
       return;
     }
-    hint.textContent = '预览和自动保存都是完整原版；点“压缩下载”时才压缩，也可选“原版下载”。';
+    hint.textContent = cfg.provider === 'fal'
+      ? 'MiniMax H3 Max Turbo 按实际生成时长计费；组合卡片默认 2 秒 / 768P。预览和下载均保留完整原版。'
+      : '预览和自动保存都是完整原版；点“压缩下载”时才压缩，也可选“原版下载”。';
   }
 
   function updateVideoPanel() {
     if (!els.aiVideoPanel) return;
-    const show = Boolean(state.ip) && state.mode === 'dynamic';
+    // 旧的下方面板保留作状态容器；生成与预览已合并到每张组合卡片。
+    const show = false;
     els.aiVideoPanel.hidden = !show;
     if (!show) return;
     els.aiVideoName.textContent = state.ip.name;
@@ -2984,6 +3703,7 @@
     if (els.aiVideoBar) els.aiVideoBar.style.width = `${pct}%`;
     if (els.aiVideoStatus) els.aiVideoStatus.textContent = text;
     if (els.aiVideoProgress) els.aiVideoProgress.hidden = false;
+    updateComboProgress(pct, text, comboKey(videoState.pendingCombo));
   }
 
   function failVideo(message) {
@@ -2992,7 +3712,9 @@
     videoState.taskId = '';
     if (els.aiVideoProgress) els.aiVideoProgress.hidden = true;
     renderVideoUi();
+    renderComboSelection();
     toast(`AI 短片生成失败：${videoState.error}`);
+    processComboQueue();
   }
 
   function taskErrorMessage(task) {
@@ -3012,7 +3734,7 @@
     els.aiVideoTag.textContent = 'MP4';
     els.aiVideoProgress.hidden = true;
     els.aiVideoMeta.hidden = false;
-    const seconds = Number(task.duration || videoState.pendingDuration || els.aiVideoDuration.value) || 4;
+    const seconds = Number(task.duration || videoState.pendingDuration || els.aiVideoDuration.value) || 2;
     const resolution = task.resolution || videoState.pendingResolution || els.aiVideoResolution.value;
     const combo = videoState.pendingCombo || activeCombo();
     let newItem = null;
@@ -3022,22 +3744,31 @@
         taskId,
         url: videoState.url,
         combo: { emotion: combo.emotion, action: combo.action, caption: combo.caption || '' },
+        ipId: state.ip ? state.ip.id : '',
         characterName: state.ip ? state.ip.name : '原创 IP',
         duration: seconds,
         resolution,
-        model: task.model || 'MiniMax-Video-H3-Lite',
+        model: task.model || 'MiniMax-H3-Max-Turbo',
+        poster: videoState.poster || '',
         blob: null,
         saveStatus: 'saving',
       };
       videoState.items.push(newItem);
     }
-    els.aiVideoMetaText.textContent = `原版 · ${seconds} 秒 · ${resolution} · ${task.model || 'MiniMax-Video-H3-Lite'}`;
+    els.aiVideoMetaText.textContent = `原版 · ${seconds} 秒 · ${resolution} · ${task.model || 'MiniMax-H3-Max-Turbo'}`;
     renderVideoUi();
+    renderComboSelection();
     if (newItem) saveOriginalVideoToCreations(newItem);
-    toast('完整原版已生成，正在自动存进我的创作');
+    toast('高清短片已生成，正在自动保存 MP4 原版');
     setTimeout(() => {
-      if (els.aiVideoFrame) els.aiVideoFrame.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const key = comboKey(videoState.pendingCombo);
+      const index = state.combos.findIndex((combo) => comboKey(combo) === key);
+      const card = index >= 0 && els.comboList
+        ? els.comboList.querySelector(`[data-combo-card="${index}"]`)
+        : null;
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 180);
+    processComboQueue();
   }
 
   async function pollVideoTask(taskId) {
@@ -3048,7 +3779,7 @@
       if (videoState.taskId !== taskId) return;
       const elapsed = Math.round((Date.now() - startedAt) / 1000);
       if (elapsed > 600) {
-        failVideo('等了 10 分钟还没出片，任务可能还在后台跑，可以稍后到 TokenHub 控制台查看');
+        failVideo('等了 10 分钟还没出片，任务可能还在后台跑，可以稍后到 fal 控制台查看');
         return;
       }
 
@@ -3084,24 +3815,25 @@
       const percent = status === 'queued' ? Math.min(16, 8 + elapsed * 0.3) : Math.min(90, 18 + elapsed * 0.6);
       setVideoProgress(
         percent,
-        `${status === 'queued' ? '排队中' : '画面生成中'} · 已等 ${elapsed} 秒（通常 1–3 分钟）`
+        `${status === 'queued' ? '排队中' : '画面生成中'} · 已等 ${elapsed} 秒（等待时间以 fal 队列情况为准）`
       );
       els.aiVideoState.textContent = VIDEO_STATUS_TEXT[videoState.status];
     }
   }
 
-  async function generateVideo() {
+  async function generateVideo(comboOverride = null) {
     if (videoBusy() || !state.ip) return;
     const cfg = videoState.config;
     if (!cfg || !cfg.enabled) {
+      toast('FAL 视频服务未连接，请先用 start.command 启动并检查 FAL_KEY');
       renderVideoUi();
       return;
     }
 
-    const combo = requireActiveCombo();
+    const combo = comboOverride || requireActiveCombo();
     if (!combo) return;
-    const duration = Number(els.aiVideoDuration.value) || 4;
-    const resolution = els.aiVideoResolution.value || '480P';
+    const duration = Number(els.aiVideoDuration.value) || 2;
+    const resolution = els.aiVideoResolution.value || '768P';
     const prompt = defaultVideoPrompt(combo, duration);
     if (!prompt) return;
 
@@ -3114,6 +3846,7 @@
     videoState.startedAt = Date.now();
     setVideoProgress(5, '正在合成首帧、提交任务…');
     renderVideoUi();
+    renderComboSelection();
 
     let firstFrame = '';
     if (videoState.customFrame && videoState.customFrameComboKey === comboKey(combo)) {
@@ -3125,6 +3858,7 @@
         console.warn('[1moji] first frame failed', error);
       }
     }
+    videoState.poster = firstFrame || '';
 
     try {
       const res = await fetch(`${VIDEO_API}/generate`, {
@@ -3140,6 +3874,7 @@
       videoState.status = 'queued';
       setVideoProgress(10, '任务已提交，正在排队…');
       renderVideoUi();
+      renderComboSelection();
       pollVideoTask(data.taskId);
     } catch (error) {
       failVideo(error.message || '提交失败');
@@ -3177,6 +3912,7 @@
     if (els.aiVideoProgress) els.aiVideoProgress.hidden = true;
     if (els.aiVideoBar) els.aiVideoBar.style.width = '0%';
     renderVideoUi();
+    renderComboSelection();
   }
 
   async function getOriginalVideoBlob(item) {
@@ -3200,7 +3936,12 @@
         id: `ai-video-${item.taskId}`,
         kind: 'video',
         title: comboSummary(item.combo),
+        ipId: state.ip ? state.ip.id : '',
+        characterId: state.ip ? state.ip.base : '',
         characterName: item.characterName || (state.ip ? state.ip.name : '原创 IP'),
+        ipImage: state.ip ? await savedIpThumb(state.ip) : '',
+        ipOriginal: state.ip ? (state.ip.aiImage || stickerById(state.ip.base, state.ip.poseId).src) : '',
+        poster: item.poster || videoState.poster || '',
         combo: item.combo,
         duration: item.duration,
         resolution: item.resolution,
@@ -3213,8 +3954,9 @@
       await M.saveVideoCreation(record);
       item.creationId = record.id;
       item.saveStatus = 'saved';
+      await autoSaveGeneratedVideo(item, blob);
       renderVideoHistory();
-      toast('完整原版已自动存进我的创作', { label: '去我的创作', href: 'creations.html#saved' });
+      toast('短片已归到当前 IP 的表情包里', { label: '去看看', href: 'creations.html#saved' });
     } catch (error) {
       item.saveStatus = 'error';
       renderVideoHistory();
@@ -3317,6 +4059,7 @@
       if (els.aiVideoMeta) els.aiVideoMeta.hidden = true;
     }
     renderVideoUi();
+    renderComboSelection();
     toast('已删除这段记录，其他短片仍然保留');
   }
 
@@ -3337,33 +4080,33 @@
   }
 
 
-  /* ---------------- AI image (TokenHub · Seedream Image v5.0 Pro) ---------------- */
+  /* ---------------- AI image (fal · FLUX.2 Pro Edit) ---------------- */
 
   function imageBusy() {
     return imageState.status === 'generating';
   }
 
-  function defaultImagePrompt(combo = activeCombo()) {
+  function defaultImagePrompt(combo = activeCombo(), transparent = els.aiImageBackground.value === 'transparent') {
     const ip = state.ip;
     if (!ip || !combo) return '';
     const entity = entityById(state.entity)?.name || '';
     const styles = selectedStyles().map((style) => style.name).slice(0, 3).join('、');
     const appearance = promptAppearanceText();
-    const captionRule = combo.caption
-      ? `文案：必须出现且只出现“${combo.caption}”，逐字一致，不增字、不减字、不改写，放在清晰的气泡或标题中。`
-      : '文案：本组合没有文案，不要添加任何文字。';
     const prompt = (
-      `【本次唯一内容目标】表情“${combo.emotion}”＋动作“${combo.action}”${combo.caption ? `＋文案“${combo.caption}”` : ''}。` +
+      `【本次唯一内容目标】只画角色的表情“${combo.emotion}”和动作“${combo.action}”。` +
       `${ip.name}，${entity ? `${entity}形态的原创 IP` : '原创 IP'}${styles ? `，${styles}风格` : ''}。` +
       `${appearance ? `外观细节：${appearance}。` : ''}` +
       `表情：眼神、眉毛、嘴型和整体情绪必须明确表现为“${combo.emotion}”，不得换成其他表情。` +
       `动作：角色必须清楚执行“${combo.action}”，身体姿势与这个动作一致，不得替换成其他姿势。` +
-      captionRule +
-      '构图：1:1 方形，平视中景，单个角色居中，占画面约 65%。' +
-      '风格：2D 手绘贴纸，粗黑描边，扁平柔和配色，奶油纸张纹理。' +
-      '严格保持当前 IP 的脸型、五官和配色；不要新增场景、道具、其他角色、无关情节、额外文字、水印或 logo。'
+      '文字：严禁绘制任何文字、汉字、字母、数字、气泡、标题、水印或 logo；所有文案由网站后期排版，不在本次图片中生成。' +
+      '构图：1:1 方形，平视中景，单个完整角色居中，占画面约 65%，不要裁切。' +
+      '风格：2D 手绘贴纸，粗黑描边，扁平柔和配色，保持角色边缘干净。' +
+      (transparent
+        ? '背景：只输出透明背景中的一个角色，不要白底、纸张、桌面、场景、方框、渐变、投影或第二层背景。'
+        : '背景：统一的一层浅色纯色背景，不要渐变、纸张纹理、场景或第二层背景。') +
+      '严格保持当前 IP 的脸型、五官和配色；不要新增道具、其他角色或无关情节。'
     );
-    return prompt.slice(0, 480);
+    return prompt.slice(0, 590);
   }
 
   async function stickerDataUrl(ip, combo = activeCombo()) {
@@ -3412,10 +4155,12 @@
     }
     if (!cfg.enabled) {
       hint.classList.add('is-warn');
-      hint.textContent =
-        cfg.reason === 'missing_key'
-          ? '还没有配置生图 Key：在 .env 里填 TOKENHUB_IMAGE_API_KEY（或复用 TOKENHUB_API_KEY），然后重启服务。'
-          : '当前启动方式关闭了生图接口（公网预览不转发 API Key）。本机请用 start.command。';
+      const missingImageKey = cfg.provider === 'tokenhub'
+        ? '还没有配置生图 Key：在 .env 里填 TOKENHUB_IMAGE_API_KEY（或复用 TOKENHUB_API_KEY），然后重启服务。'
+        : '还没有配置 fal API Key：在 .env 里填入 FAL_KEY，然后重启服务。';
+      hint.textContent = cfg.reason === 'missing_key'
+        ? missingImageKey
+        : '当前启动方式关闭了生图接口（公网预览不转发 API Key）。本机请用 start.command。';
       return;
     }
     hint.textContent = '严格按上方所选的表情、动作和文案生成；通常 30–120 秒，透明背景只支持 PNG。';
@@ -3423,7 +4168,8 @@
 
   function updateImagePanel() {
     if (!els.aiImagePanel) return;
-    const show = Boolean(state.ip) && state.mode === 'static';
+    // 静态生成同样在组合卡片内完成，不再显示重复的下方面板。
+    const show = false;
     els.aiImagePanel.hidden = !show;
     if (!show) return;
     els.aiImageName.textContent = state.ip.name;
@@ -3496,6 +4242,7 @@
     if (els.aiImageBar) els.aiImageBar.style.width = `${pct}%`;
     if (els.aiImageStatus) els.aiImageStatus.textContent = text;
     if (els.aiImageProgress) els.aiImageProgress.hidden = false;
+    updateComboProgress(pct, text, imageState.comboKey);
   }
 
   function startImageTimer() {
@@ -3513,22 +4260,22 @@
     imageState.timer = null;
   }
 
-  async function generateImage() {
+  async function generateImage(comboOverride = null) {
     if (imageBusy() || !state.ip) return;
     const cfg = imageState.config;
     if (!cfg || !cfg.enabled) {
+      toast('高清生图服务未连接，请先用 start.command 启动并检查 FAL_KEY / 生图配置');
       renderImageUi();
       return;
     }
 
-    const combo = requireActiveCombo();
+    const combo = comboOverride || requireActiveCombo();
     if (!combo) return;
-    const prompt = defaultImagePrompt(combo).slice(0, 590);
-    if (!prompt) return;
-
-    const size = els.aiImageSize.value || '1K';
+    const size = els.aiImageSize.value || '2K';
     const transparent = els.aiImageBackground.value === 'transparent';
     const useReference = els.aiImageUseReference.checked;
+    const prompt = defaultImagePrompt(combo, transparent);
+    if (!prompt) return;
 
     const token = ++imageState.token;
     imageState.status = 'generating';
@@ -3539,6 +4286,7 @@
     imageState.startedAt = Date.now();
     setImageProgress(6, '正在准备参考图…');
     renderImageUi();
+    renderComboSelection();
     startImageTimer();
 
     let references = [];
@@ -3562,31 +4310,41 @@
       if (!res.ok || !data.ok) {
         throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
       }
+      setImageProgress(96, '正在本地清理背景并排版准确的中文文案…');
+      const sourceUrl = `${IMAGE_API}/${data.id}/file`;
+      const originalFormat = String(data.format || 'png').toLowerCase();
+      const processed = await processGeneratedStaticImage(sourceUrl, combo.caption || '', transparent, originalFormat);
       stopImageTimer();
       imageState.status = 'done';
       imageState.id = data.id;
-      imageState.format = String(data.format || 'png').toLowerCase();
-      imageState.url = `${IMAGE_API}/${data.id}/file`;
+      imageState.format = processed.format;
+      imageState.url = processed.url;
       const imageRecord = {
         uid: `image-${Date.now().toString(36)}-${(idCounter += 1)}`,
         serverId: data.id,
-        url: imageState.url,
-        format: imageState.format,
-        size: data.size || size,
-        model: data.model || 'Seedream Image v5.0 Pro',
+        sourceUrl,
+        url: processed.url,
+        format: processed.format,
+        size: processed.size || data.size || size,
+        model: data.model || 'FLUX.2 Pro Edit',
+        ipId: state.ip ? state.ip.id : '',
+        characterName: state.ip ? state.ip.name : '原创 IP',
         combo: { emotion: combo.emotion, action: combo.action, caption: combo.caption || '' },
         comboKey: comboKey(combo),
       };
       imageState.items.push(imageRecord);
+      await autoSaveGeneratedImage(imageRecord, combo);
       els.aiImagePreview.src = imageState.url;
       els.aiImagePreview.hidden = false;
       els.aiImageTag.textContent = imageState.format === 'png' ? 'PNG' : 'JPG';
       els.aiImageMetaText.textContent = `${combo.emotion} + ${combo.action}${combo.caption ? ` + ${combo.caption}` : ''} · ${
         data.size || size
-      } · ${imageState.format.toUpperCase()} · ${data.model || 'Seedream Image v5.0 Pro'}`;
+      } · ${imageState.format.toUpperCase()} · ${data.model || 'FLUX.2 Pro Edit'}`;
       els.aiImageProgress.hidden = true;
       renderImageUi();
-      toast('AI 生图完成，已保留在下方「已生成」区域');
+      renderComboSelection();
+      toast('高清图片已生成，已收进当前 IP');
+      processComboQueue();
     } catch (error) {
       if (token !== imageState.token) return;
       stopImageTimer();
@@ -3594,11 +4352,13 @@
       imageState.error = error.message || '生成失败';
       els.aiImageProgress.hidden = true;
       renderImageUi();
+      renderComboSelection();
       toast(`AI 生图失败：${imageState.error}`);
+      processComboQueue();
     }
   }
 
-  function resetImagePanel() {
+  function resetImagePanel(clearHistory = true) {
     imageState.token += 1;
     stopImageTimer();
     imageState.status = 'idle';
@@ -3607,7 +4367,7 @@
     imageState.error = '';
     imageState.startedAt = 0;
     imageState.comboKey = '';
-    imageState.items = [];
+    if (clearHistory) imageState.items = [];
     if (els.aiImagePreview) {
       els.aiImagePreview.hidden = false;
       els.aiImagePreview.src = state.ip ? stickerById(state.ip.base, state.ip.poseId).src : '';
@@ -3617,16 +4377,21 @@
     if (els.aiImageProgress) els.aiImageProgress.hidden = true;
     if (els.aiImageBar) els.aiImageBar.style.width = '0%';
     renderImageUi();
+    renderComboSelection();
   }
 
-  function downloadImageRecord(item) {
+  async function downloadImageRecord(item) {
     if (!item || !item.url) return;
     const ext = item.format === 'png' ? 'png' : 'jpg';
     const base = sanitizeName(state.packName || (state.ip ? state.ip.name : '1moji'));
     const comboName = item.combo ? `-${sanitizeName(item.combo.emotion)}-${sanitizeName(item.combo.action)}` : '';
-    window.location.assign(
-      `${item.url}?name=${encodeURIComponent(`${base}${comboName}-AI生图.${ext}`)}`
-    );
+    const filename = `${base}${comboName}-AI生图.${ext}`;
+    if (item.url.startsWith('data:')) {
+      const response = await fetch(item.url);
+      downloadBlob(await response.blob(), filename);
+    } else {
+      window.location.assign(`${item.url}?name=${encodeURIComponent(filename)}`);
+    }
     toast('图片开始下载');
   }
 
@@ -3652,6 +4417,7 @@
       if (els.aiImageMeta) els.aiImageMeta.hidden = true;
     }
     renderImageUi();
+    renderComboSelection();
     toast('已删除这张记录，其他表情仍然保留');
   }
 
@@ -3686,9 +4452,9 @@
       const blob = await res.blob();
       const dataUrl = await blobToDataUrl(blob);
       setVideoCustomFrame(dataUrl, item.comboKey || '');
-      toast('已设为 AI 短片首帧，往下滑到「AI 短片」就能生成');
+      toast('已设为该组合的短片首帧，选择动态形式后直接在卡片里生成');
       setTimeout(() => {
-        if (els.aiVideoPanel) els.aiVideoPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (els.comboList) els.comboList.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 180);
     } catch (error) {
       toast('这张图读不出来，重新生成一次吧');
@@ -3731,11 +4497,6 @@
     renderImageUi();
   }
 
-  function queueStepScroll(key, delay = 650) {
-    clearTimeout(state.stepScrollTimer);
-    state.stepScrollTimer = setTimeout(() => scrollToStep(key), delay);
-  }
-
   /* ---------------- events ---------------- */
 
   function bindEvents() {
@@ -3746,15 +4507,14 @@
       state.theme = button.dataset.topic;
       state.customTheme = '';
       els.customTheme.value = '';
-      if (state.descAuto && state.entity) randomDescriptionForEntity();
+      if (state.descAuto) setIpDescription('', false);
       if (state.ip) {
         clearIp();
         syncUi();
         toast('主题变了，重新生成 IP 形象吧');
       } else {
         syncUi();
-        queueStepScroll('style', 420);
-      }
+        }
     });
 
     els.useCustomTheme.addEventListener('click', () => {
@@ -3771,7 +4531,6 @@
         toast('主题变了，重新生成 IP 形象吧');
       }
       syncUi();
-      queueStepScroll('style', 420);
     });
 
     els.customTheme.addEventListener('keydown', (event) => {
@@ -3798,7 +4557,6 @@
           toast('风格变了，重新生成 IP 形象吧');
         }
         syncUi();
-        if (totalStyles() > 0) queueStepScroll('personality', 850);
       });
     });
 
@@ -3855,32 +4613,34 @@
           toast('性格变了，重新生成 IP 形象吧');
         }
         syncUi();
-        if (state.personalities.size > 0) queueStepScroll('ip', 850);
       });
     });
+
+    if (els.ipReferenceInput) {
+      els.ipReferenceInput.addEventListener('change', (event) => handleIpReferenceFile(event.target.files[0]));
+    }
+    if (els.clearIpReference) els.clearIpReference.addEventListener('click', clearIpReference);
 
     els.entityOptions.addEventListener('click', (event) => {
       if (isBusy()) return;
       const button = event.target.closest('[data-entity]');
       if (!button) return;
       const id = button.dataset.entity;
-      const wasAuto = state.descAuto;
-      const hadCustom = Boolean(state.customDesc.trim());
+      const entityChanged = state.entity !== id;
       state.entity = id;
       if (state.ip) {
         clearIp();
         toast('类型变了，重新生成 IP 形象吧');
       }
-      if (state.entity && (wasAuto || !hadCustom)) {
-        randomDescriptionForEntity();
-      }
+      if (entityChanged && state.descAuto) setIpDescription('', false);
       syncUi();
     });
 
     els.customDesc.addEventListener('input', () => {
       state.customDesc = els.customDesc.value;
       state.descAuto = false;
-      els.descCount.textContent = `${state.customDesc.length} / 120`;
+      state.descAiKey = '';
+      els.descCount.textContent = `${state.customDesc.length} / ${DESC_MAX}`;
       if (state.ip) {
         state.ip.custom = state.customDesc.trim();
         if (state.ip.custom) {
@@ -3893,38 +4653,44 @@
       }
     });
 
-    els.randomDesc.addEventListener('click', () => {
-      if (isBusy()) return;
-      const idea = randomDescriptionForEntity();
-      if (!state.entity) toast('先选一个类型，随机描述会更贴合');
-      else toast(`已换成「${entityById(state.entity).name}」的随机描述`);
-      if (!idea) return;
-    });
+    els.randomDesc.addEventListener('click', generateRandomDescription);
 
     els.generateIpBtn.addEventListener('click', handleGenerateIp);
     els.regenerateIpBtn.addEventListener('click', handleRegenerateIp);
 
     if (els.ipCandidateGrid) {
+      const focusCandidate = (event) => {
+        const card = event.target.closest('[data-ai-candidate]');
+        if (card) ipAiState.focused = Number(card.dataset.aiCandidate);
+      };
+      els.ipCandidateGrid.addEventListener('pointerover', focusCandidate);
+      els.ipCandidateGrid.addEventListener('focusin', focusCandidate);
       els.ipCandidateGrid.addEventListener('click', (event) => {
         const card = event.target.closest('[data-ai-candidate]');
-        if (!card || ipAiState.busy) return;
+        if (!card || isBusy()) return;
         const index = Number(card.dataset.aiCandidate);
         selectAiIpCandidate(index);
-        confirmAiIpCandidate();
       });
     }
-    if (els.confirmIpCandidate) {
-      els.confirmIpCandidate.addEventListener('click', confirmAiIpCandidate);
+    if (els.selectAllIpCandidates) {
+      els.selectAllIpCandidates.addEventListener('click', selectAllAiIpCandidates);
+    }
+    if (els.ipVariantList) {
+      els.ipVariantList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-ip-variant]');
+        if (button) switchActiveIp(button.dataset.ipVariant);
+      });
     }
     if (els.regenerateIpCandidates) {
       els.regenerateIpCandidates.addEventListener('click', () => {
-        if (ipAiState.busy) return;
-        generateAiIpCandidates();
+        if (isBusy()) return;
+        const fillMissing = ipAiState.candidates.length > 0 && ipAiState.candidates.length < 3;
+        generateAiIpCandidates({ fillMissing });
       });
     }
     if (els.optimizeIpCandidate) {
       els.optimizeIpCandidate.addEventListener('click', () => {
-        if (ipAiState.selected < 0 || ipAiState.busy) return;
+        if (!ipAiState.candidates.length || isBusy()) return;
         if (els.ipOptimizeForm) {
           els.ipOptimizeForm.hidden = false;
           if (els.ipOptimizePrompt) els.ipOptimizePrompt.focus();
@@ -3939,13 +4705,14 @@
     if (els.ipOptimizeForm) {
       els.ipOptimizeForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (ipAiState.selected < 0 || ipAiState.busy) return;
+        if (!ipAiState.candidates.length || isBusy()) return;
         const refine = (els.ipOptimizePrompt.value || '').trim();
         if (!refine) {
           toast('先写一句想改的地方');
           return;
         }
-        const candidate = ipAiState.candidates[ipAiState.selected];
+        const candidateIndex = ipAiState.focused >= 0 ? ipAiState.focused : 0;
+        const candidate = ipAiState.candidates[candidateIndex];
         if (!candidate) return;
         els.ipOptimizeForm.hidden = true;
         try {
@@ -3967,6 +4734,7 @@
           state.ip.aiCharacter.title = `${name} · AI 原创`;
         }
         els.ipName.textContent = name;
+        renderIpVariants();
         if (!state.packName || state.packName === oldDefault) {
           state.packName = `${name}的日常`;
           if (els.packName) els.packName.value = state.packName;
@@ -4014,8 +4782,8 @@
         els.packName.value = state.packName;
       }
       syncUi();
-      toast(state.mode === 'static' ? '静态表情包，轻量好上架' : '动态表情包，会动更抓人');
-      setTimeout(() => scrollToStep('pack'), 360);
+      toast(state.mode === 'static' ? '静态高清图片将自动生成' : '动态高清短片将自动生成');
+      queueCombosForCurrentMode();
     });
 
     if (els.comboBuilder) {
@@ -4077,6 +4845,10 @@
         }
         const customKey = kind === 'emotion' ? 'customComboEmotions' : kind === 'action' ? 'customComboActions' : 'customComboCaptions';
         const stateKey = kind === 'emotion' ? 'comboEmotion' : kind === 'action' ? 'comboAction' : 'comboCaption';
+        if (state.usedComboTags[kind] && state.usedComboTags[kind].has(value)) {
+          toast('这个标签已经添加过组合，不能重复添加');
+          return;
+        }
         if (!comboOptions(kind).includes(value)) state[customKey].push(value);
         state[stateKey] = value;
         if (input) input.value = '';
@@ -4088,13 +4860,27 @@
       });
     }
 
-    if (els.addComboBtn) els.addComboBtn.addEventListener('click', addCombo);
+    if (els.addComboBtn) els.addComboBtn.addEventListener('click', () => addCombo());
 
     if (els.comboList) {
       els.comboList.addEventListener('click', (event) => {
         const generate = event.target.closest('[data-generate-combo]');
         if (generate) {
-          generatePack(Number(generate.dataset.generateCombo));
+          const index = Number(generate.dataset.generateCombo);
+          const combo = state.combos[index];
+          if (!combo) return;
+          if (state.mode === 'dynamic') generateVideo(combo);
+          else generateImage(combo);
+          return;
+        }
+        const download = event.target.closest('[data-combo-download]');
+        if (download) {
+          const uid = download.dataset.comboDownload;
+          if (state.mode === 'dynamic') {
+            downloadOriginalVideoRecord(videoState.items.find((item) => item.uid === uid), download);
+          } else {
+            downloadImageRecord(imageState.items.find((item) => item.uid === uid));
+          }
           return;
         }
         const remove = event.target.closest('[data-remove-combo]');
@@ -4123,7 +4909,7 @@
 
     if (els.comboOutputSize) {
       els.comboOutputSize.addEventListener('change', () => {
-        state.outputSize = Number(els.comboOutputSize.value) || 240;
+        state.outputSize = Number(els.comboOutputSize.value) || 1024;
         if (els.outputSize) els.outputSize.value = String(state.outputSize);
         updatePackUi();
         markPackStale();
@@ -4150,7 +4936,7 @@
     });
 
     els.outputSize.addEventListener('change', () => {
-      state.outputSize = Number(els.outputSize.value) || 240;
+      state.outputSize = Number(els.outputSize.value) || 1024;
       updatePackUi();
       markPackStale();
     });
@@ -4176,7 +4962,7 @@
       });
     });
 
-    if (els.generateVideoBtn) els.generateVideoBtn.addEventListener('click', generateVideo);
+    if (els.generateVideoBtn) els.generateVideoBtn.addEventListener('click', () => generateVideo());
     if (els.downloadVideoBtn) els.downloadVideoBtn.addEventListener('click', downloadVideo);
     if (els.downloadOriginalVideoBtn) els.downloadOriginalVideoBtn.addEventListener('click', downloadOriginalVideo);
     if (els.aiVideoHistoryGrid) {
@@ -4196,7 +4982,10 @@
       });
     }
 
-    if (els.generateImageBtn) els.generateImageBtn.addEventListener('click', generateImage);
+    [els.aiVideoDuration, els.aiVideoResolution, els.aiImageSize, els.aiImageBackground]
+      .filter(Boolean)
+      .forEach((control) => control.addEventListener('change', renderComboSelection));
+    if (els.generateImageBtn) els.generateImageBtn.addEventListener('click', () => generateImage());
     if (els.downloadImageBtn) els.downloadImageBtn.addEventListener('click', downloadImage);
     if (els.aiImageHistoryGrid) {
       els.aiImageHistoryGrid.addEventListener('click', (event) => {
@@ -4229,17 +5018,96 @@
     });
   }
 
-  function applyDeepLink() {
+  async function applyDeepLink() {
     const params = new URLSearchParams(window.location.search);
+
+    // 语音灵感室带入完整设定；autogenerate 只消费一次，避免刷新重复扣费。
+    if (params.get('chat') === '1') {
+      const theme = params.get('theme') || 'universal';
+      if (theme === 'custom') {
+        state.theme = 'custom';
+        state.customTheme = (params.get('customTheme') || '灵感定制').slice(0, 12);
+        els.customTheme.value = state.customTheme;
+      } else {
+        state.theme = topicById(theme) ? theme : 'universal';
+        state.customTheme = '';
+        els.customTheme.value = '';
+      }
+
+      state.styles = new Set();
+      state.customStyles = [];
+      const styles = (params.get('styles') || 'hand').split(',').map((item) => item.trim()).filter(Boolean);
+      const customStyles = (params.get('customStyles') || '').split(',').map((item) => item.trim()).filter(Boolean);
+      const seenStyles = new Set();
+      [...styles, ...customStyles].slice(0, 5).forEach((name) => {
+        if (seenStyles.has(name)) return;
+        seenStyles.add(name);
+        if (styleById(name)) state.styles.add(name);
+        else state.customStyles.push(name.slice(0, 12));
+      });
+      if (!state.styles.size && !state.customStyles.length) state.styles.add('hand');
+
+      const personalities = (params.get('personalities') || 'soft').split(',').map((item) => item.trim()).filter(Boolean);
+      state.personalities = new Set(personalities.filter((id) => personalityById(id)).slice(0, 5));
+      if (!state.personalities.size) state.personalities.add('soft');
+
+      const entity = params.get('entity');
+      state.entity = entityById(entity) ? entity : null;
+      setIpDescription((params.get('description') || '').slice(0, DESC_MAX), false);
+      renderCustomStyleList();
+      syncUi();
+
+      const confirmedImage = params.get('ipImage') || '';
+      if (params.get('ipConfirmed') === '1' && confirmedImage) {
+        try {
+          const imageUrl = new URL(confirmedImage, window.location.href);
+          const validPath = /^\/api\/image\/[a-f0-9]{8,64}\/file$/.test(imageUrl.pathname);
+          if (imageUrl.origin !== window.location.origin || !validPath) throw new Error('确认形象地址无效');
+          const ip = await buildAiIpFromCandidate({ url: imageUrl.href }, 0, 1);
+          state.ipVariants = [ip];
+          state.ip = ip;
+          state.mode = null;
+          state.result = null;
+          state.packName = `${ip.name}的日常`;
+          state.combos = [];
+          state.comboEmotion = '';
+          state.comboAction = '';
+          state.comboCaption = '';
+          if (els.packName) els.packName.value = state.packName;
+          if (els.packCaptions) els.packCaptions.value = '';
+          renderIp();
+          renderComboChips();
+          syncUi();
+          toast('已带入你最终确认的 IP 形象，选择表情包形式后生成');
+          setTimeout(() => scrollToStep('mode'), 350);
+          return false;
+        } catch (error) {
+          toast(`确认形象载入失败：${error.message || '请重新确认'}`);
+        }
+      }
+
+      const shouldGenerate = params.get('autogenerate') === '1';
+      if (shouldGenerate && window.history && window.history.replaceState) {
+        params.delete('autogenerate');
+        const query = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+      }
+      setTimeout(() => {
+        toast(shouldGenerate ? '语音里的设定已填好，正在为你生成 IP 形象' : '语音里的设定已填好，可以继续调整后生成');
+        scrollToStep('ip');
+      }, 350);
+      return shouldGenerate;
+    }
+
     const character = params.get('character');
-    if (!character || !DATA.characters[character]) return;
+    if (!character || !DATA.characters[character]) return false;
     const presets = {
       maodan: { theme: 'work', entity: 'animal', style: 'hand', personality: 'soft' },
       mamie: { theme: 'study', entity: 'animal', style: 'watercolor', personality: 'sunny' },
       potato: { theme: 'roast', entity: 'food', style: 'pixel', personality: 'fierce' },
     };
     const preset = presets[character];
-    if (!preset) return;
+    if (!preset) return false;
     state.theme = preset.theme;
     state.entity = preset.entity;
     state.styles = new Set([preset.style]);
@@ -4249,26 +5117,32 @@
       toast(`已按「${DATA.characters[character].name}」选好方向，直接生成 IP 形象吧`);
       scrollToStep('ip');
     }, 500);
+    return false;
   }
 
-  function init() {
+  async function init() {
     renderTopics();
     renderStyles();
     renderPersonalities();
     renderEntities();
+    renderIpReference();
     renderComboChips();
     renderComboSelection();
     els.packCaptions.value = state.captions;
     if (els.comboOutputSize) els.comboOutputSize.value = String(state.outputSize);
     els.packAmount.value = String(state.count);
     els.outputSize.value = String(state.outputSize);
-    els.descCount.textContent = '0 / 120';
+    els.descCount.textContent = `0 / ${DESC_MAX}`;
     syncUi();
     bindEvents();
-    applyDeepLink();
+    const autoGenerateFromChat = await applyDeepLink();
     loadVideoConfig();
-    loadImageConfig();
+    loadImageConfig().then(() => {
+      if (autoGenerateFromChat) handleGenerateIp();
+    });
   }
 
-  init();
+  init().catch((error) => {
+    toast(`页面初始化失败：${error.message || '请刷新重试'}`);
+  });
 })();

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>和 IP 实时聊聊 · 1moji</title>
+  <meta name="description" content="和 1moji 原创 IP 全双工实时语音对话，也可以手动输入，说完就自动生成专属 IP 形象。">
+  <meta name="theme-color" content="#f4eedf">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261206-5">
+  <link rel="stylesheet" href="assets/css/chat.css?v=20261206-2">
+  <link rel="stylesheet" href="assets/css/account.css?v=20261206-1">
+</head>
+<body data-page="chat">
+  <a class="skip-link" href="#voiceConversation">跳到实时语音对话</a>
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边导航">
+      <a class="brand" href="index.html" aria-label="1moji 首页"><span class="brand-mark" aria-hidden="true">1</span><span class="brand-word">moji<em>表情包制造所</em></span></a>
+      <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item" href="index.html"><span class="nav-icon tint-pink" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg></span><span class="nav-text"><b>首页</b><small>作品集与灵感</small></span><span class="nav-arrow" aria-hidden="true">→</span></a>
+        <a class="nav-item" href="studio.html"><span class="nav-icon tint-yellow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></span><span class="nav-text"><b>表情包生成</b><small>把灵感变成表情</small></span><span class="nav-arrow" aria-hidden="true">→</span></a>
+        <a class="nav-item" href="toolbox.html"><span class="nav-icon tint-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 4.9L4 16.5V20h3.5l5.1-5.1a4 4 0 0 0 4.9-5.4l-2.6 2.6-2-2 2.6-2.6Z"/><path d="M6.8 17.2h.01"/></svg></span><span class="nav-text"><b>工具箱</b><small>6 项上架规格速查</small></span><span class="nav-arrow" aria-hidden="true">→</span></a>
+        <a class="nav-item" href="creations.html"><span class="nav-icon tint-mint" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg></span><span class="nav-text"><b>我的创作</b><small>生成保存与浏览历史</small></span><span class="nav-arrow" aria-hidden="true">→</span></a>
+        <a class="nav-item nav-item--voice is-current" href="chat.html" aria-current="page"><span class="nav-icon tint-lilac" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></span><span class="nav-text"><b>语音对话</b><small>和 IP 聊聊灵感</small></span><span class="nav-arrow" aria-hidden="true">→</span></a>
+      </nav>
+      <div class="sidebar-note"><span class="tape" aria-hidden="true"></span><p class="note-kicker">不用说“轮到我了”</p><p class="note-quote">“你随时开口，<br>我就随时听见。”</p><span class="note-sign">— 1moji 全双工语音</span></div>
+      <div class="sidebar-foot"><span class="status-dot" aria-hidden="true"></span><span>豆包 Seeduplex · 全双工</span><span class="foot-year">© 2026</span></div>
+    </aside>
+
+    <main class="main chat-main">
+      <header class="topbar">
+        <a class="mobile-brand" href="index.html" aria-label="1moji 首页"><span class="brand-mark" aria-hidden="true">1</span>moji</a>
+        <div class="crumb"><span class="crumb-dot" aria-hidden="true"></span><span>首页</span><span class="slash">/</span><span class="current">实时对话</span><span class="en">FULL DUPLEX</span></div>
+        <div class="topbar-right"><a class="studio-back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>回到首页</a></div>
+      </header>
+
+      <section class="voice-workspace" id="voiceConversation" aria-labelledby="voiceTitle">
+        <header class="voice-heading">
+          <div><p class="section-kicker">LIVE, NOT TURN-BASED · 实时语音</p><h1 id="voiceTitle">不用说“轮到我了”，<span>直接开口。</span></h1></div>
+          <div class="voice-heading-actions"><div class="voice-model-pill"><span class="voice-live-dot" aria-hidden="true"></span><span>豆包 Seeduplex</span><small>全双工</small></div><button class="conversation-restart" id="restartVoice" type="button" title="重新连接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>重新连接</span></button></div>
+        </header>
+
+        <div class="voice-setup" id="voiceSetup" hidden role="status">
+          <span class="voice-setup-icon" aria-hidden="true">✦</span><div><b id="voiceSetupTitle">还差一步，就能开口聊天</b><p id="voiceSetupText">需要在火山引擎开通 Seeduplex，并把 API Key 配到本机 .env。</p></div>
+          <details class="voice-setup-details"><summary>查看配置步骤</summary><ol><li>在火山引擎「豆包语音」控制台开通端到端实时语音服务。</li><li>在「API Key 管理」创建 Key，填到项目 <code>.env</code> 的 <code>DOUBAO_API_KEY</code>。</li><li>重新双击 <code>start.command</code> 启动，再刷新本页。Key 不会发送到浏览器。</li></ol></details>
+        </div>
+
+        <section class="duplex-presence" aria-label="当前对话 IP">
+          <div class="companion-card-top"><span class="companion-label">你的实时灵感搭子</span><span class="companion-state" id="companionState"><i aria-hidden="true"></i><span>准备中</span></span></div>
+          <div class="companion-stage" id="companionStage">
+            <span class="companion-doodle companion-doodle--one" aria-hidden="true">✦</span><span class="companion-doodle companion-doodle--two" aria-hidden="true">✷</span>
+            <span class="voice-ripple voice-ripple--one" aria-hidden="true"></span><span class="voice-ripple voice-ripple--two" aria-hidden="true"></span>
+            <div class="companion-avatar-wrap"><img id="companionAvatar" src="assets/img/stickers/maodan/happy.png" alt="小毛蛋"><video id="companionVideo" muted loop playsinline preload="metadata" poster="assets/img/stickers/maodan/happy.png" aria-hidden="true"><source src="assets/video/04.mp4" type="video/mp4"></video></div>
+            <div class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="companion-intro"><h2 id="companionName">小毛蛋</h2><p id="companionTagline">软乎乎地听你说完，再一起把灵感捏圆。</p></div>
+          <div class="character-picker" id="characterPicker" role="group" aria-label="选择对话 IP"></div>
+          <p class="custom-character-note"><span aria-hidden="true">＋</span> 后续可换成你自己生成的 IP 形象</p>
+        </section>
+
+        <section class="live-output" id="liveOutput" hidden aria-labelledby="liveOutputTitle">
+          <header class="live-output-head">
+            <div><span class="live-output-kicker">IP PREVIEW · 先确认形象</span><h2 id="liveOutputTitle">正在生成 IP 主形象</h2></div>
+            <a class="live-output-link" id="liveStudioLink" href="studio.html">去完整生成页编辑</a>
+          </header>
+          <div class="live-output-profile" id="liveOutputProfile"></div>
+          <div class="live-output-body">
+            <figure class="live-main-card">
+              <div class="live-image-frame live-main-frame"><img id="liveMainImage" alt="按语音设定生成的 IP 主形象" hidden><span class="live-image-placeholder" id="liveMainPlaceholder">主形象</span></div>
+              <figcaption><b>IP 主形象</b><span>先确认它，再进入表情包生成</span></figcaption>
+            </figure>
+            <div class="live-ip-note">
+              <b>满意这个形象后，再进入表情包生成页</b>
+              <p>现在只生成 IP 主形象，不生成表情包。你可以直接用语音说“耳朵圆一点”“换成粉色”。满意后会对你说最后确认一次，确认后才跳转到表情包生成页面。</p>
+            </div>
+          </div>
+          <div class="live-output-foot">
+            <div class="live-output-progress" aria-hidden="true"><span id="liveProgressBar"></span></div>
+            <p id="liveOutputStatus" role="status">准备生成…</p>
+            <div class="live-output-actions">
+              <button id="liveModifyBtn" type="button">继续用语音修改</button>
+              <button id="liveRetryBtn" type="button">重新生成这一版</button>
+              <button id="liveConfirmBtn" type="button" disabled>确认这个 IP，去生成表情包</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="duplex-conversation" aria-label="实时对话字幕">
+          <div class="live-caption-head"><span><i aria-hidden="true"></i>LIVE CAPTION</span><small>它说一句，你说一句，不用等待</small></div>
+          <div class="live-transcript" id="conversationMessages" role="log" aria-live="polite" aria-relevant="additions text">
+            <article class="utterance utterance--assistant" id="welcomeMessage"><span class="utterance-speaker" id="welcomeName">小毛蛋</span><p id="welcomeText">嗨，我是小毛蛋。你想做一个什么样的 IP？可以说说它是小猫、饭团还是别的小家伙，喜欢什么颜色、风格和性格。说完了告诉我一声，我就带你去生成。</p></article>
+          </div>
+
+          <div class="idea-prompts" id="ideaPrompts" aria-label="可以这样描述"><span>试着这样说或输入</span><button type="button" data-idea="我想要一只圆滚滚的橘猫，奶油黄和粉色，手绘 Q 版，有点懒又很治愈，主要用于打工人日常。">圆滚滚的橘猫</button><button type="button" data-idea="帮我做一个戴墨镜的番茄，像素风，奶凶又搞怪，适合群聊斗图。">戴墨镜的番茄</button></div>
+
+          <form class="text-composer" id="textComposer">
+            <label class="sr-only" for="textInput">手动输入对话内容</label>
+            <textarea id="textInput" rows="1" maxlength="1000" placeholder="也可以手动输入… Enter 发送，Shift+Enter 换行" enterkeyhint="send"></textarea>
+            <button class="text-send" id="sendText" type="submit" disabled><span id="sendTextLabel">发送</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg></button>
+          </form>
+
+          <footer class="voice-controls">
+            <div class="mic-volume" aria-hidden="true"><span id="micVolume"></span></div>
+            <div class="voice-control-main">
+              <button class="mic-button" id="micButton" type="button" aria-label="开始语音对话" disabled><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg><svg class="mic-off-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M8 8v3a4 4 0 0 0 6.6 3M16 11V7a4 4 0 0 0-7.5-2M5 11a7 7 0 0 0 11.7 5.2M19 11a7 7 0 0 1-.5 2.6M12 18v3M8 21h8"/></svg><span class="mic-button-ring" aria-hidden="true"></span></button>
+              <div class="voice-control-copy"><b id="voiceStatus">正在检查语音服务…</b><span id="voiceHint">第一次使用需要允许浏览器访问麦克风</span></div>
+              <button class="commit-button" id="commitVoice" type="button" disabled>我说完了<span aria-hidden="true">↵</span></button>
+            </div>
+            <p class="voice-privacy"><span aria-hidden="true">●</span> 语音和文字会发送至豆包 Seeduplex 处理 · API Key 仅保存在本机后端</p>
+          </footer>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <a class="chat-return" href="studio.html" id="returnStudio"><span><small>不想聊了？</small>返回表情包生成</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
+
+  <section class="handoff" id="handoff" hidden aria-labelledby="handoffTitle" aria-live="assertive">
+    <div class="handoff-card"><span class="handoff-spark" aria-hidden="true">✷</span><p class="section-kicker">IDEA CAPTURED · 灵感已收到</p><h2 id="handoffTitle">现在跳到表情包生成页面</h2><p id="handoffDescription"></p><div class="handoff-tags" id="handoffTags"></div><div class="handoff-progress" aria-hidden="true"><span></span></div><p class="handoff-countdown"><b id="handoffSeconds">1</b> 秒后立即进入，并带入刚才聊到的设定</p><div class="handoff-actions"><button class="btn btn--ink" id="handoffNow" type="button">立即生成<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button><button class="btn btn--paper" id="handoffCancel" type="button">再聊两句</button></div></div>
+  </section>
+  <div class="voice-toast" id="voiceToast" hidden role="alert"></div>
+  <noscript><p class="voice-noscript">语音对话需要开启 JavaScript。你仍然可以<a href="studio.html">直接生成表情包</a>。</p></noscript>
+  <script src="assets/js/data.js" defer></script><script src="assets/js/common.js" defer></script><script src="assets/js/chat.js?v=20261206-6" defer></script><script src="assets/js/account.js?v=20261206-2" defer></script><script src="assets/js/nav.js?v=20261130-2" defer></script>
+</body>
+</html>

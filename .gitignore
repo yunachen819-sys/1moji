@@ -9,5 +9,7 @@
 __pycache__/
 *.pyc
 
-# secrets
+# secrets / local account data / machine-specific LAN certificates
 .env
+data/
+tls/

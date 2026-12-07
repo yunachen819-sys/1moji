@@ -1,0 +1,152 @@
+/* 1moji · 全站顶栏账户状态 */
+
+.account-widget {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 174px;
+  min-height: 34px;
+  padding: 4px 10px 4px 5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: 2px 2px 0 rgba(30, 27, 22, 0.75);
+  transition: transform 0.16s, background 0.16s;
+}
+
+.account-link:hover {
+  background: var(--yellow-soft);
+  transform: translateY(-1px);
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.account-widget[data-state="guest"] .account-avatar {
+  background: var(--mint);
+}
+
+.account-widget[data-state="authenticated"] .account-avatar {
+  background: var(--pink);
+}
+
+.account-label {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-admin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--lilac-soft);
+  color: var(--ink-2);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.account-admin:hover {
+  background: var(--lilac);
+}
+
+.account-admin svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.account-logout {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+.account-logout:hover {
+  background: var(--pink-soft);
+  color: var(--ink);
+}
+
+.account-logout:disabled {
+  opacity: 0.5;
+}
+
+.account-logout svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 620px) {
+  .account-link {
+    max-width: 122px;
+    padding-right: 8px;
+  }
+
+  .account-label {
+    font-size: 9px;
+  }
+
+  .topbar-right:has(.account-widget) {
+    gap: 8px;
+  }
+
+  .account-admin {
+    width: 30px;
+    padding: 0;
+  }
+
+  .account-admin span {
+    display: none;
+  }
+}
+
+@media (max-width: 390px) {
+  .account-link {
+    max-width: 105px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-link {
+    transition: none !important;
+  }
+}

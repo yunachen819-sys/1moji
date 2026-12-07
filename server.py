@@ -2,26 +2,33 @@
 # -*- coding: utf-8 -*-
 """1moji · 表情包制造所 本地服务器
 
-= 静态站点 + TokenHub 生图 / 视频生成代理（API Key 只留在本机 .env，不进浏览器）。
+= 静态站点 + SQLite 账号会话 / 公开作品内容 + fal 视频 / FLUX.2 Pro Edit 生图代理（API Key 只留在本机 .env，不进浏览器）。
 
 用法:
     python3 server.py                      # http://127.0.0.1:8787
     python3 server.py --bind 0.0.0.0       # 局域网可访问
+    python3 server.py --ssl-cert server.crt --ssl-key server.key  # HTTPS
     python3 server.py --no-ai-api          # 关闭所有 AI 接口（公网临时预览用）
 
 配置写在同目录 .env（参考 .env.example），环境变量优先。
 """
 
 import argparse
+import base64
+import binascii
+import http.cookies
 import json
 import os
 import posixpath
 import re
 import shutil
 import socket
+import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import urllib.error
@@ -29,10 +36,23 @@ import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
+import auth
+import content as content_module
+import ip_description
+import voice_bridge
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ENV_FILE = os.path.join(ROOT, ".env")
 
 DEFAULTS = {
+    "VIDEO_PROVIDER": "fal",
+    "FAL_KEY": "",
+    "FAL_MODEL": "minimax/h3-max-turbo/text-to-video",
+    "FAL_IMAGE_MODEL": "minimax/h3-max-turbo/image-to-video",
+    "FAL_TIMEOUT": "60",
+    "IMAGE_PROVIDER": "fal",
+    "FAL_FLUX_EDIT_MODEL": "fal-ai/flux-2-pro/edit",
+    "FAL_IMAGE_TIMEOUT": "240",
     "TOKENHUB_API_KEY": "",
     "TOKENHUB_BASE_URL": "https://tokenhub.tencentmaas.com",
     "TOKENHUB_VIDEO_MODEL": "minimax-video-h3-lite",
@@ -40,9 +60,14 @@ DEFAULTS = {
     "TOKENHUB_IMAGE_API_KEY": "",
     "TOKENHUB_IMAGE_MODEL": "seedream-image-v5.0-pro",
     "TOKENHUB_IMAGE_TIMEOUT": "240",
+    "TOKENHUB_TEXT_API_KEY": "",
+    "TOKENHUB_TEXT_MODEL": ip_description.DEFAULT_MODEL,
+    "TOKENHUB_TEXT_TIMEOUT": "60",
 }
 
-DURATION_MIN = 4
+FAL_QUEUE_BASE = "https://queue.fal.run"
+FAL_REST_BASE = "https://rest.fal.ai"
+DURATION_MIN = 2
 DURATION_MAX = 15
 RESOLUTIONS = ("480P", "768P")
 RATIOS = ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
@@ -55,12 +80,15 @@ IMAGE_PROMPT_MAX = 600
 IMAGE_SIZES = ("1K", "1.5K", "2K")
 IMAGE_MAX_REFS = 3
 REMOTE_URL_HOST = re.compile(
-    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:myqcloud\.com|tencentmaas\.com|tencentmaas\.cn)$",
+    r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:myqcloud\.com|tencentmaas\.com|tencentmaas\.cn|fal\.media)$",
     re.I,
 )
 
 BLOCKED_FILES = {".env", ".env.example", ".gitignore", "server.py", "requirements.txt"}
-BLOCKED_SUFFIX = (".py", ".pyc", ".log", ".env")
+BLOCKED_SUFFIX = (
+    ".py", ".pyc", ".log", ".env", ".db", ".sqlite", ".sqlite3",
+    ".db-wal", ".db-shm", ".db-journal",
+)
 
 
 _ENV_CACHE = None
@@ -99,6 +127,30 @@ def env(name, default=""):
     return os.environ.get(name) or load_env().get(name) or default
 
 
+def decode_data_url_image(value):
+    """校验并解码浏览器首帧，只允许文档约定的三种图片格式。"""
+    match = re.match(r"^data:(image/(?:png|jpeg|webp));base64,(.+)$", value or "", re.S)
+    if not match:
+        raise ValueError("首帧必须是 PNG / JPG / WebP 的 base64 data URL")
+    content_type, encoded = match.groups()
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("首帧图片的 base64 内容不完整")
+    if not raw:
+        raise ValueError("首帧图片为空")
+    if len(raw) > MAX_FRAME:
+        raise ValueError("首帧图片不能超过 10MB")
+    signatures = {
+        "image/png": raw.startswith(b"\x89PNG\r\n\x1a\n"),
+        "image/jpeg": raw.startswith(b"\xff\xd8\xff"),
+        "image/webp": len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP",
+    }
+    if not signatures[content_type]:
+        raise ValueError("首帧图片内容与声明的格式不一致")
+    return raw, content_type
+
+
 def json_bytes(payload):
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
@@ -116,7 +168,7 @@ def upstream_error_message(body):
             for key in ("message_zh", "message", "msg"):
                 if err.get(key):
                     return str(err[key])
-        for key in ("message_zh", "message", "msg", "Message"):
+        for key in ("message_zh", "message", "msg", "Message", "detail"):
             if data.get(key):
                 return str(data[key])
         base = data.get("base_resp") or data.get("Response", {}).get("Error", {})
@@ -129,22 +181,72 @@ class MojiServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, handler, video_api=True):
+    def __init__(self, address, handler, video_api=True, auth_db_path=None, auth_iterations=260000):
         super().__init__(address, handler)
         self.video_api = video_api
+        self.tls_enabled = False
+        self.auth_db_path = auth_db_path or os.path.join(ROOT, "data", "moji.db")
+        self.auth = auth.AuthStore(self.auth_db_path, iterations=auth_iterations)
+        self.content = content_module.ContentStore(self.auth_db_path)
+        self.auth_rate = {}
+        self.auth_rate_lock = threading.Lock()
+        self.video_provider = env("VIDEO_PROVIDER", DEFAULTS["VIDEO_PROVIDER"]).strip().lower()
+        if self.video_provider not in ("fal", "tokenhub"):
+            self.video_provider = "fal"
         self.video_api_key = env("TOKENHUB_API_KEY")
-        self.video_enabled = video_api and bool(self.video_api_key)
-        self.model = env("TOKENHUB_VIDEO_MODEL", DEFAULTS["TOKENHUB_VIDEO_MODEL"])
-        self.base_url = env("TOKENHUB_BASE_URL", DEFAULTS["TOKENHUB_BASE_URL"]).rstrip("/")
-        self.timeout = float(env("TOKENHUB_TIMEOUT", DEFAULTS["TOKENHUB_TIMEOUT"]))
-        # 生图单独一把 Key，没配就复用视频的 Key
+        self.fal_api_key = env("FAL_KEY")
+        self.fal_model = env("FAL_MODEL", DEFAULTS["FAL_MODEL"]).strip("/")
+        self.fal_image_model = env("FAL_IMAGE_MODEL", DEFAULTS["FAL_IMAGE_MODEL"]).strip("/")
+        # TokenHub 生图地址必须独立于视频 base_url；视频切到 fal 后也不能改写生图上游。
+        self.tokenhub_base_url = env("TOKENHUB_BASE_URL", DEFAULTS["TOKENHUB_BASE_URL"]).rstrip("/")
+        if self.video_provider == "fal":
+            self.video_enabled = video_api and bool(self.fal_api_key)
+            self.model = self.fal_model
+            self.base_url = FAL_QUEUE_BASE
+            self.timeout = float(env("FAL_TIMEOUT", DEFAULTS["FAL_TIMEOUT"]))
+        else:
+            self.video_enabled = video_api and bool(self.video_api_key)
+            self.model = env("TOKENHUB_VIDEO_MODEL", DEFAULTS["TOKENHUB_VIDEO_MODEL"])
+            self.base_url = self.tokenhub_base_url
+            self.timeout = float(env("TOKENHUB_TIMEOUT", DEFAULTS["TOKENHUB_TIMEOUT"]))
+        # 生图默认使用 fal FLUX.2 Pro Edit；TokenHub Key 仍供文本模型和生图回退使用。
+        self.image_provider = env("IMAGE_PROVIDER", DEFAULTS["IMAGE_PROVIDER"]).strip().lower()
+        if self.image_provider not in ("fal", "tokenhub"):
+            self.image_provider = "fal"
         self.image_api_key = env("TOKENHUB_IMAGE_API_KEY") or self.video_api_key
-        self.image_enabled = video_api and bool(self.image_api_key)
-        self.image_model = env("TOKENHUB_IMAGE_MODEL", DEFAULTS["TOKENHUB_IMAGE_MODEL"])
-        self.image_timeout = float(env("TOKENHUB_IMAGE_TIMEOUT", DEFAULTS["TOKENHUB_IMAGE_TIMEOUT"]))
-        self.tasks = {}          # task_id -> {"url": ..., "saved_at": ...}
+        if self.image_provider == "fal":
+            self.image_enabled = video_api and bool(self.fal_api_key)
+            self.image_model = env("FAL_FLUX_EDIT_MODEL", DEFAULTS["FAL_FLUX_EDIT_MODEL"]).strip("/")
+            self.image_timeout = float(env("FAL_IMAGE_TIMEOUT", DEFAULTS["FAL_IMAGE_TIMEOUT"]))
+        else:
+            self.image_enabled = video_api and bool(self.image_api_key)
+            self.image_model = env("TOKENHUB_IMAGE_MODEL", DEFAULTS["TOKENHUB_IMAGE_MODEL"])
+            self.image_timeout = float(env("TOKENHUB_IMAGE_TIMEOUT", DEFAULTS["TOKENHUB_IMAGE_TIMEOUT"]))
+        self.flux_base_url = None
+        # 随机描述使用 TokenHub 文本模型；独立 Key 优先，也可复用生图 / 通用 Key。
+        self.text_api_key = env("TOKENHUB_TEXT_API_KEY") or self.image_api_key
+        self.text_enabled = video_api and bool(self.text_api_key)
+        self.text_model = env("TOKENHUB_TEXT_MODEL", DEFAULTS["TOKENHUB_TEXT_MODEL"])
+        self.text_timeout = float(env("TOKENHUB_TEXT_TIMEOUT", DEFAULTS["TOKENHUB_TEXT_TIMEOUT"]))
+        self.description_generator = ip_description.DescriptionGenerator(
+            self.create_chat_completion,
+            model=self.text_model,
+        )
+        self.tasks = {}          # task_id -> 上游地址、模型、参数、视频 URL 等
         self.images = {}         # image_id -> {"url": ..., "format": ..., "size": ...}
         self.busy = 0
+        # 语音 Key 与 TokenHub 完全分离，绝不从浏览器请求中读取。
+        self.voice_manager = voice_bridge.VoiceManager(
+            api_key=env("DOUBAO_API_KEY"),
+            enabled=video_api,
+            model=env("DOUBAO_VOICE_MODEL", voice_bridge.DEFAULT_MODEL),
+            voice=env("DOUBAO_VOICE_ID", voice_bridge.DEFAULT_VOICE),
+            ws_url=env("DOUBAO_VOICE_WS_URL", voice_bridge.DEFAULT_WS_URL),
+        )
+
+    def server_close(self):
+        self.voice_manager.close()
+        super().server_close()
 
     # ---- TokenHub ----
 
@@ -159,22 +261,217 @@ class MojiServer(ThreadingHTTPServer):
         return urllib.request.urlopen(request, timeout=timeout)
 
     def tokenhub_json(self, method, path, payload=None, key=None, timeout=None):
-        url = self.base_url + path
+        url = self.tokenhub_base_url + path
         data = json_bytes(payload) if payload is not None else None
         req = urllib.request.Request(url, data=data, headers=self._headers(key), method=method)
         with self._open(req, timeout or self.timeout) as resp:
             raw = resp.read()
         return json.loads(raw.decode("utf-8", "replace"))
 
+    # ---- fal（异步队列 + CDN 首帧上传） ----
+
+    def _fal_headers(self):
+        return {
+            "Authorization": "Key %s" % self.fal_api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "1moji/1.0",
+        }
+
+    def _checked_fal_service_url(self, url):
+        parts = urllib.parse.urlsplit(url or "")
+        if parts.scheme != "https" or (parts.hostname or "").lower() not in ("queue.fal.run", "rest.fal.ai"):
+            raise urllib.error.URLError("fal 返回了不受信任的 API 地址")
+        return url
+
+    def fal_json(self, method, url, payload=None, timeout=None):
+        url = self._checked_fal_service_url(url)
+        data = json_bytes(payload) if payload is not None else None
+        req = urllib.request.Request(url, data=data, headers=self._fal_headers(), method=method)
+        with self._open(req, timeout or self.timeout) as resp:
+            raw = resp.read()
+        return json.loads(raw.decode("utf-8", "replace")) if raw else {}
+
+    def fal_upload_image(self, raw, content_type):
+        """小图单次上传到 fal CDN，返回模型可读取的 HTTPS URL。"""
+        extension = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[content_type]
+        initiated = self.fal_json(
+            "POST",
+            FAL_REST_BASE + "/storage/upload/initiate?storage_type=fal-cdn-v3",
+            {"file_name": "1moji-%s.%s" % (uuid.uuid4().hex, extension), "content_type": content_type},
+        )
+        upload_url = initiated.get("upload_url")
+        file_url = initiated.get("file_url")
+        if not upload_url or not file_url:
+            raise urllib.error.URLError("fal 上传接口没有返回 upload_url / file_url")
+        if urllib.parse.urlsplit(upload_url).scheme != "https":
+            raise urllib.error.URLError("fal 返回了不安全的上传地址")
+        parts = urllib.parse.urlsplit(file_url)
+        if parts.scheme != "https" or not REMOTE_URL_HOST.match(parts.hostname or ""):
+            raise urllib.error.URLError("fal 返回了不受信任的图片地址")
+        req = urllib.request.Request(
+            upload_url,
+            data=raw,
+            headers={"Content-Type": content_type, "User-Agent": "1moji/1.0"},
+            method="PUT",
+        )
+        with self._open(req, self.timeout) as resp:
+            resp.read()
+        return file_url
+
+    def create_fal_task(self, model, payload):
+        return self.fal_json("POST", FAL_QUEUE_BASE + "/" + model.strip("/"), payload)
+
     def create_task(self, payload):
         return self.tokenhub_json("POST", "/v1/wand/minimax-video-v2/generation", payload)
 
+    def get_fal_task(self, task_id):
+        record = self.tasks.get(task_id) or {}
+        request_id = task_id.split(":", 1)[1] if ":" in task_id else task_id
+        model = record.get("model") or (self.fal_image_model if task_id.startswith("fal-i2v:") else self.fal_model)
+        base = FAL_QUEUE_BASE + "/" + model + "/requests/" + urllib.parse.quote(request_id, safe="")
+        status_url = record.get("status_url") or base + "/status"
+        status = self.fal_json("GET", status_url)
+        upstream_status = str(status.get("status") or "").upper()
+        response_url = status.get("response_url") or record.get("response_url") or base
+        task = {
+            "id": task_id,
+            "model": model,
+            "duration": record.get("duration"),
+            "resolution": record.get("resolution"),
+            "ratio": record.get("ratio"),
+            "queuePosition": status.get("queue_position"),
+        }
+        if upstream_status == "IN_QUEUE":
+            task["status"] = "queued"
+        elif upstream_status == "IN_PROGRESS":
+            task["status"] = "running"
+        elif upstream_status == "COMPLETED" and status.get("error"):
+            task["status"] = "failed"
+            task["error"] = status.get("error")
+        elif upstream_status == "COMPLETED":
+            result = self.fal_json("GET", response_url)
+            video = result.get("video") if isinstance(result, dict) else None
+            video_url = video.get("url") if isinstance(video, dict) else None
+            if not video_url:
+                task["status"] = "failed"
+                task["error"] = "fal 任务已完成，但结果中没有 video.url"
+            else:
+                task["status"] = "succeeded"
+                task["content"] = {"url": video_url}
+                task["usage"] = {"timings": result.get("timings"), "metrics": status.get("metrics")}
+                self.remember_task(task_id, video_url)
+                if not record.get("completed_logged"):
+                    record["completed_logged"] = True
+                    sys.stderr.write(
+                        "[1moji] fal completed request_id=%s model=%s duration=%s resolution=%s\n"
+                        % (request_id, model, record.get("duration"), record.get("resolution"))
+                    )
+        else:
+            task["status"] = "failed"
+            task["error"] = "fal 返回了未知任务状态：%s" % (upstream_status or "空状态")
+        record.update({"status_url": status_url, "response_url": response_url, "saved_at": int(time.time())})
+        self.tasks[task_id] = record
+        return {"task": task, "request_id": status.get("request_id") or request_id}
+
     def get_task(self, task_id):
+        if task_id.startswith(("fal-i2v:", "fal-t2v:")):
+            return self.get_fal_task(task_id)
         return self.tokenhub_json(
             "GET", "/v1/wand/minimax-video-v2/tasks/%s" % urllib.parse.quote(task_id, safe="")
         )
 
+    def fal_wait_result(self, model, submission, timeout=None):
+        """等待一个 fal 队列任务，只重试查询，不重复提交付费请求。"""
+        request_id = str(submission.get("request_id") or "")
+        if not re.match(r"^[A-Za-z0-9._:-]{8,160}$", request_id):
+            raise urllib.error.URLError("fal 没有返回有效的 request_id")
+        base = FAL_QUEUE_BASE + "/" + model + "/requests/" + urllib.parse.quote(request_id, safe="")
+        status_url = submission.get("status_url") or base + "/status"
+        response_url = submission.get("response_url") or base
+        deadline = time.monotonic() + float(timeout or self.image_timeout)
+        while True:
+            status = self.fal_json("GET", status_url, timeout=self.image_timeout)
+            response_url = status.get("response_url") or response_url
+            state = str(status.get("status") or "").upper()
+            if state == "COMPLETED":
+                if status.get("error"):
+                    raise urllib.error.URLError("fal 生图失败：%s" % status.get("error"))
+                result = self.fal_json("GET", response_url, timeout=self.image_timeout)
+                return result, request_id, status
+            if state not in ("IN_QUEUE", "IN_PROGRESS"):
+                raise urllib.error.URLError("fal 返回了未知生图状态：%s" % (state or "空状态"))
+            if time.monotonic() >= deadline:
+                raise socket.timeout("fal 生图等待超时，请稍后在 fal 控制台查看任务")
+            time.sleep(1)
+
+    def default_flux_image_url(self):
+        """没有参考图时使用 1024×1024 白底，满足 Edit 必须输入图片的约束。"""
+        if self.flux_base_url:
+            return self.flux_base_url
+        with open(os.path.join(ROOT, "assets", "img", "flux-edit-base.png"), "rb") as fh:
+            raw = fh.read()
+        self.flux_base_url = self.fal_upload_image(raw, "image/png")
+        return self.flux_base_url
+
+    def create_flux_edit(self, payload):
+        started = time.monotonic()
+        image_urls = []
+        for reference in payload.get("images") or []:
+            raw, content_type = decode_data_url_image(reference)
+            image_urls.append(self.fal_upload_image(raw, content_type))
+        if not image_urls:
+            image_urls = [self.default_flux_image_url()]
+        upload_seconds = time.monotonic() - started
+
+        transparent = payload.get("background") == "transparent" or payload.get("output_format") == "png"
+        prompt = payload["prompt"]
+        if transparent:
+            prompt += (
+                "\nOutput the isolated subject with a genuinely transparent alpha-channel background "
+                "and clean edges. Do not draw a checkerboard or a white background."
+            )
+        body = {
+            "prompt": prompt,
+            "image_urls": image_urls,
+            "image_size": "auto",
+            "safety_tolerance": "2",
+            "enable_safety_checker": True,
+            "output_format": "png" if transparent else "jpeg",
+            "sync_mode": False,
+        }
+        model_started = time.monotonic()
+        submission = self.create_fal_task(self.image_model, body)
+        result, request_id, status = self.fal_wait_result(self.image_model, submission)
+        model_seconds = time.monotonic() - model_started
+        sys.stderr.write(
+            "[1moji] fal image completed request_id=%s model=%s refs=%d upload=%.2fs model=%.2fs\n"
+            % (request_id, self.image_model, len(image_urls), upload_seconds, model_seconds)
+        )
+        images = result.get("images") if isinstance(result, dict) else None
+        item = images[0] if images else {}
+        width, height = item.get("width"), item.get("height")
+        size = "%sx%s" % (width, height) if width and height else "auto"
+        return {
+            "data": [{
+                "url": item.get("url"),
+                "output_format": "png" if transparent else "jpeg",
+                "size": size,
+            }] if item.get("url") else [],
+            "model": self.image_model,
+            "request_id": request_id,
+            "seed": result.get("seed") if isinstance(result, dict) else None,
+            "fal_usage": {
+                "uploadSeconds": round(upload_seconds, 3),
+                "modelSeconds": round(model_seconds, 3),
+                "totalServerSeconds": round(time.monotonic() - started, 3),
+                "metrics": status.get("metrics"),
+            },
+        }
+
     def create_image(self, payload):
+        if self.image_provider == "fal":
+            return self.create_flux_edit(payload)
         return self.tokenhub_json(
             "POST",
             "/v1/wand/si-image/generation",
@@ -183,10 +480,23 @@ class MojiServer(ThreadingHTTPServer):
             timeout=self.image_timeout,
         )
 
+    def create_chat_completion(self, payload):
+        return self.tokenhub_json(
+            "POST",
+            "/v1/chat/completions",
+            payload,
+            key=self.text_api_key,
+            timeout=self.text_timeout,
+        )
+
     def remember_task(self, task_id, url):
         if len(self.tasks) > 120:
             self.tasks.clear()
-        self.tasks[task_id] = {"url": url, "saved_at": int(time.time())}
+        record = self.tasks.get(task_id) or {}
+        if url:
+            record["url"] = url
+        record["saved_at"] = int(time.time())
+        self.tasks[task_id] = record
 
     def remember_image(self, image_id, url, fmt, size):
         if len(self.images) > 120:
@@ -208,12 +518,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     # ---------- helpers ----------
 
-    def send_json(self, status, payload):
+    def send_json(self, status, payload, headers=None):
         body = json_bytes(payload)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -223,12 +535,12 @@ class Handler(SimpleHTTPRequestHandler):
             payload["error"].update(extra)
         self.send_json(status, payload)
 
-    def read_json(self):
+    def read_json(self, max_bytes=MAX_BODY, too_large_message="请求体过大（上限 24MB），请换更小的首帧图片"):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0:
             return None
-        if length > MAX_BODY:
-            raise ValueError("请求体过大（上限 24MB），请换更小的首帧图片")
+        if length > max_bytes:
+            raise ValueError(too_large_message)
         raw = self.rfile.read(length)
         try:
             return json.loads(raw.decode("utf-8"))
@@ -243,6 +555,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path, query = self.api_path()
+        if path == "/assets/js/data.js":
+            self.serve_content_data()
+            return
         if path.startswith("/api/"):
             self.handle_api_get(path, query)
             return
@@ -262,6 +577,12 @@ class Handler(SimpleHTTPRequestHandler):
         if not path.startswith("/api/"):
             self.send_error(405, "Method Not Allowed")
             return
+        if path.startswith("/api/admin/"):
+            self.handle_admin_post(path)
+            return
+        if path.startswith("/api/auth/"):
+            self.handle_auth_post(path)
+            return
         if path == "/api/video/generate":
             self.handle_generate()
             return
@@ -270,6 +591,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/image/generate":
             self.handle_image_generate()
+            return
+        if path == "/api/ip-description/random":
+            self.handle_random_description()
+            return
+        if path.startswith("/api/voice/"):
+            self.handle_voice_post(path)
             return
         self.send_error(404, "Not Found")
 
@@ -291,11 +618,12 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return False
         if not srv.video_enabled:
-            self.fail(
-                503,
-                "missing_key",
-                "还没有配置 TokenHub API Key。把 .env.example 复制成 .env 并填入 TOKENHUB_API_KEY，然后重启服务。",
+            message = (
+                "还没有配置 fal API Key。在 .env 里填入 FAL_KEY，然后重启服务。"
+                if srv.video_provider == "fal"
+                else "还没有配置 TokenHub API Key。在 .env 里填入 TOKENHUB_API_KEY，然后重启服务。"
             )
+            self.fail(503, "missing_key", message)
             return False
         return True
 
@@ -309,16 +637,399 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return False
         if not srv.image_enabled:
+            message = (
+                "还没有配置 fal API Key。在 .env 里填入 FAL_KEY，然后重启服务。"
+                if srv.image_provider == "fal"
+                else "还没有配置生图 Key。在 .env 里填 TOKENHUB_IMAGE_API_KEY（或复用 TOKENHUB_API_KEY），然后重启服务。"
+            )
+            self.fail(503, "missing_key", message)
+            return False
+        return True
+
+    def require_description_api(self):
+        srv = self.server
+        if not srv.video_api:
+            self.fail(403, "description_disabled", "随机描述接口在当前启动方式下已关闭，本机请用 start.command。")
+            return False
+        if not srv.text_enabled:
             self.fail(
                 503,
                 "missing_key",
-                "还没有配置生图 Key。在 .env 里填 TOKENHUB_IMAGE_API_KEY（或复用 TOKENHUB_API_KEY），然后重启服务。",
+                "还没有配置文本模型 Key。在 .env 里填 TOKENHUB_TEXT_API_KEY（或复用 TOKENHUB_IMAGE_API_KEY / TOKENHUB_API_KEY），然后重启服务。",
             )
             return False
         return True
 
+    def require_voice_api(self):
+        try:
+            self.server.voice_manager.require_enabled()
+            return True
+        except voice_bridge.VoiceError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+            return False
+
+    # ---- 本地账号 / 会话 ----
+
+    def _auth_rate_begin(self, action, identifier=None):
+        """原子化检查并预留一次尝试，避免并发请求同时绕过限流。"""
+        now = time.time()
+        if action == "login":
+            normalized = identifier.strip().casefold()[:254] if isinstance(identifier, str) else "<invalid>"
+            rules = [
+                ((self.client_address[0], "login-account", normalized), 10),
+                ((self.client_address[0], "login-ip"), 30),
+            ]
+        else:
+            rules = [((self.client_address[0], "register"), 12)]
+
+        with self.server.auth_rate_lock:
+            allowed = True
+            for key, limit in rules:
+                attempts = [stamp for stamp in self.server.auth_rate.get(key, []) if now - stamp < 600]
+                self.server.auth_rate[key] = attempts
+                if len(attempts) >= limit:
+                    allowed = False
+            if allowed:
+                for key, _ in rules:
+                    self.server.auth_rate[key].append(now)
+        if not allowed:
+            self.fail(429, "too_many_attempts", "尝试次数较多，请 10 分钟后再试")
+            return None
+        return [key for key, _ in rules]
+
+    def _auth_rate_login_success(self, keys):
+        """只清理当前账号，并撤回本次 IP 预留；其他账号的失败记录不受影响。"""
+        with self.server.auth_rate_lock:
+            for key in keys:
+                if key[1] == "login-account":
+                    self.server.auth_rate.pop(key, None)
+                elif key[1] == "login-ip":
+                    attempts = self.server.auth_rate.get(key, [])
+                    if attempts:
+                        attempts.pop()
+                    if attempts:
+                        self.server.auth_rate[key] = attempts
+                    else:
+                        self.server.auth_rate.pop(key, None)
+
+    def _require_auth_request(self, require_json=True):
+        origin = self.headers.get("Origin")
+        if origin:
+            host = self.headers.get("Host", "").strip()
+            try:
+                origin_host = urllib.parse.urlsplit(origin).netloc
+            except ValueError:
+                origin_host = ""
+            if not host or origin_host.lower() != host.lower():
+                self.fail(403, "cross_origin_forbidden", "账号接口只允许同源网页调用")
+                return False
+        if require_json:
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self.fail(415, "json_required", "账号接口只接受 JSON 请求")
+                return False
+        return True
+
+    def _auth_session_token(self):
+        raw = self.headers.get("Cookie", "")
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(raw)
+        except http.cookies.CookieError:
+            return None
+        morsel = jar.get("moji_session")
+        return morsel.value if morsel else None
+
+    def _auth_cookie(self, token="", remember=False, clear=False):
+        jar = http.cookies.SimpleCookie()
+        jar["moji_session"] = token
+        morsel = jar["moji_session"]
+        morsel["path"] = "/"
+        morsel["httponly"] = True
+        morsel["samesite"] = "Lax"
+        if clear:
+            morsel["max-age"] = 0
+            morsel["expires"] = "Thu, 01 Jan 1970 00:00:00 GMT"
+        elif remember:
+            morsel["max-age"] = auth.SESSION_LONG_SECONDS
+        forwarded_proto = self.headers.get("X-Forwarded-Proto", "").split(",", 1)[0].strip().lower()
+        if forwarded_proto == "https" or getattr(self.server, "tls_enabled", False):
+            morsel["secure"] = True
+        return jar.output(header="").strip()
+
+    def _send_authenticated(self, user, remember=False, status=200):
+        token, expires_at = self.server.auth.create_session(user["id"], remember=remember)
+        self.send_json(
+            status,
+            {"ok": True, "user": user, "sessionExpiresAt": expires_at},
+            headers={"Set-Cookie": self._auth_cookie(token, remember=remember)},
+        )
+
+    def handle_auth_post(self, path):
+        if path not in ("/api/auth/register", "/api/auth/login", "/api/auth/logout"):
+            self.fail(404, "not_found", "账号接口不存在")
+            return
+        if not self._require_auth_request(require_json=path != "/api/auth/logout"):
+            return
+        action = path.rsplit("/", 1)[-1]
+        rate_keys = None
+
+        try:
+            payload = self.read_json(
+                max_bytes=16 * 1024,
+                too_large_message="账号请求内容过大",
+            ) if action != "logout" else None
+            if action != "logout" and not isinstance(payload, dict):
+                raise auth.AuthError(400, "invalid_request", "请求内容不完整")
+            if action in ("login", "register"):
+                rate_keys = self._auth_rate_begin(action, payload.get("identifier"))
+                if rate_keys is None:
+                    return
+
+            if action == "register":
+                user = self.server.auth.register(
+                    mode=payload.get("mode"),
+                    username=payload.get("username"),
+                    email=payload.get("email"),
+                    password=payload.get("password"),
+                    confirm_password=payload.get("confirmPassword"),
+                    accepted_terms=payload.get("acceptedTerms"),
+                )
+                self._send_authenticated(user, remember=False, status=201)
+                return
+
+            if action == "login":
+                user = self.server.auth.login(payload.get("identifier"), payload.get("password"))
+                self._auth_rate_login_success(rate_keys)
+                self._send_authenticated(user, remember=payload.get("remember") is True)
+                return
+
+            self.server.auth.revoke_session(self._auth_session_token())
+            self.send_json(
+                200,
+                {"ok": True},
+                headers={"Set-Cookie": self._auth_cookie(clear=True)},
+            )
+        except auth.AuthError as exc:
+            extra = {"field": exc.field} if exc.field else None
+            self.fail(exc.status, exc.code, exc.message, extra=extra)
+        except ValueError as exc:
+            self.fail(400, "invalid_request", str(exc))
+        except sqlite3.Error:
+            sys.stderr.write("[1moji] 账号数据库暂时不可用\n")
+            self.fail(503, "auth_unavailable", "账号服务暂时不可用，请稍后重试")
+
+    # ---- 管理后台（所有数据接口都要求有效管理员会话） ----
+
+    def _require_admin(self):
+        try:
+            user = self.server.auth.user_for_session(self._auth_session_token())
+        except sqlite3.Error:
+            self.fail(503, "auth_unavailable", "账号服务暂时不可用，请稍后重试")
+            return None
+        if not user:
+            self.fail(401, "admin_auth_required", "请先登录管理员账号")
+            return None
+        if not user.get("isAdmin"):
+            self.fail(403, "admin_forbidden", "当前账号没有管理后台权限")
+            return None
+        return user
+
+    def handle_admin_get(self, path, query):
+        if path == "/api/admin/config":
+            self.send_json(200, {"ok": True, "features": ["overview", "users", "roles", "status", "logs", "content"]})
+            return
+        admin = self._require_admin()
+        if not admin:
+            return
+        try:
+            if path == "/api/admin/content":
+                self.send_json(200, {"ok": True, **self.server.content.payload()})
+                return
+            if path == "/api/admin/overview":
+                self.send_json(200, {"ok": True, **self.server.auth.admin_overview()})
+                return
+            if path == "/api/admin/users":
+                def argument(name, default=""):
+                    values = query.get(name)
+                    return values[0] if values else default
+
+                result = self.server.auth.list_users(
+                    query=argument("query"),
+                    status=argument("status"),
+                    role=argument("role"),
+                    page=argument("page", "1"),
+                    page_size=argument("pageSize", "20"),
+                )
+                self.send_json(200, {"ok": True, **result})
+                return
+            self.fail(404, "not_found", "管理接口不存在")
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except sqlite3.Error:
+            self.fail(503, "admin_unavailable", "后台数据暂时无法读取，请稍后重试")
+
+    def _content_image(self, payload, required=True):
+        image = payload.get("image")
+        if image is None and not required:
+            return None, None
+        if not isinstance(image, dict):
+            raise auth.AuthError(400, "invalid_image", "请选择要上传的图片")
+        try:
+            raw, content_type = decode_data_url_image(image.get("dataUrl"))
+        except ValueError as exc:
+            raise auth.AuthError(400, "invalid_image", str(exc))
+        if len(raw) > content_module.MAX_IMAGE_BYTES:
+            raise auth.AuthError(400, "invalid_image", "图片不能超过 5MB")
+        return raw, content_type
+
+    def _handle_content_post(self, path, payload, admin):
+        store = self.server.content
+        work_id = payload.get("workId")
+        if path == "/api/admin/content/work":
+            store.update_work(admin["id"], work_id, payload)
+        elif path == "/api/admin/content/work/status":
+            store.set_status(admin["id"], work_id, payload.get("status"))
+        elif path == "/api/admin/content/work/order":
+            store.reorder_works(admin["id"], payload.get("order"))
+        elif path == "/api/admin/content/work/cover":
+            raw, content_type = self._content_image(payload)
+            store.update_cover(admin["id"], work_id, raw, content_type)
+        elif path == "/api/admin/content/sticker":
+            raw, content_type = self._content_image(payload)
+            store.add_sticker(admin["id"], work_id, payload.get("label"), payload.get("moods"), raw, content_type)
+        elif path == "/api/admin/content/sticker/update":
+            raw, content_type = self._content_image(payload, required=False)
+            store.update_sticker(
+                admin["id"], work_id, payload.get("stickerKey"), payload.get("label"),
+                payload.get("moods"), raw=raw, content_type=content_type,
+            )
+        elif path == "/api/admin/content/sticker/delete":
+            store.delete_sticker(admin["id"], work_id, payload.get("stickerKey"))
+        elif path == "/api/admin/content/sticker/order":
+            store.reorder_stickers(admin["id"], work_id, payload.get("order"))
+        else:
+            raise auth.AuthError(404, "not_found", "内容管理接口不存在")
+        try:
+            result = store.payload()
+        except sqlite3.Error:
+            # 写事务已经返回并提交，不能把后续读取失败说成“操作没有保存”。
+            result = {
+                "works": None,
+                "refreshRequired": True,
+                "warning": "操作已保存，但最新内容暂时无法读取，请刷新后再确认",
+            }
+        self.send_json(200, {"ok": True, "saved": True, **result})
+
+    def handle_admin_post(self, path):
+        allowed = (
+            "/api/admin/users/status", "/api/admin/users/role",
+            "/api/admin/content/work", "/api/admin/content/work/status",
+            "/api/admin/content/work/order", "/api/admin/content/work/cover",
+            "/api/admin/content/sticker", "/api/admin/content/sticker/update",
+            "/api/admin/content/sticker/delete", "/api/admin/content/sticker/order",
+        )
+        if path not in allowed:
+            self.fail(404, "not_found", "管理接口不存在")
+            return
+        if not self._require_auth_request(require_json=True):
+            return
+        admin = self._require_admin()
+        if not admin:
+            return
+        try:
+            is_content = path.startswith("/api/admin/content/")
+            payload = self.read_json(
+                max_bytes=8 * 1024 * 1024 if is_content else 16 * 1024,
+                too_large_message="图片或请求内容过大" if is_content else "管理请求内容过大",
+            )
+            if not isinstance(payload, dict):
+                raise auth.AuthError(400, "invalid_request", "请求内容不完整")
+            if is_content:
+                self._handle_content_post(path, payload, admin)
+                return
+            raw_id = payload.get("userId")
+            if isinstance(raw_id, bool):
+                raise auth.AuthError(400, "invalid_user_id", "用户 ID 不正确")
+            if isinstance(raw_id, int):
+                target_id = raw_id
+            elif isinstance(raw_id, str) and re.fullmatch(r"[1-9][0-9]{0,18}", raw_id.strip()):
+                target_id = int(raw_id.strip())
+            else:
+                raise auth.AuthError(400, "invalid_user_id", "用户 ID 不正确")
+            if not 1 <= target_id <= 9223372036854775807:
+                raise auth.AuthError(400, "invalid_user_id", "用户 ID 不正确")
+            if path.endswith("/status"):
+                user = self.server.auth.set_user_status(admin["id"], target_id, payload.get("status"))
+            else:
+                user = self.server.auth.set_user_role(admin["id"], target_id, payload.get("role"))
+            self.send_json(200, {"ok": True, "user": user})
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except ValueError as exc:
+            self.fail(400, "invalid_request", str(exc))
+        except sqlite3.Error:
+            self.fail(503, "admin_unavailable", "操作没有保存，请稍后重试")
+
     def handle_api_get(self, path, query):
         srv = self.server
+
+        if path == "/api/content/config":
+            self.send_json(200, {"ok": True, "dynamicData": True, "uploadFormats": ["png", "jpeg", "webp"], "maxImageBytes": content_module.MAX_IMAGE_BYTES})
+            return
+
+        asset_match = re.fullmatch(r"/api/content/assets/([a-f0-9]{32})", path)
+        if asset_match:
+            self.serve_content_asset(asset_match.group(1))
+            return
+
+        if path.startswith("/api/admin/"):
+            self.handle_admin_get(path, query)
+            return
+
+        if path == "/api/auth/config":
+            self.send_json(
+                200,
+                {
+                    "ok": True,
+                    "registrationMethods": ["username", "email"],
+                    "guestMode": True,
+                    "emailVerification": False,
+                    "password": {"minLength": 8, "maxLength": 64},
+                },
+            )
+            return
+
+        if path == "/api/auth/me":
+            try:
+                user = srv.auth.user_for_session(self._auth_session_token())
+            except sqlite3.Error:
+                self.fail(503, "auth_unavailable", "账号服务暂时不可用，请稍后重试")
+                return
+            self.send_json(200, {"ok": True, "authenticated": bool(user), "user": user})
+            return
+
+        if path == "/api/voice/config":
+            self.send_json(200, srv.voice_manager.config())
+            return
+
+        if path == "/api/ip-description/config":
+            self.send_json(
+                200,
+                {
+                    "ok": True,
+                    "enabled": bool(srv.text_enabled),
+                    "reason": "ok" if srv.text_enabled else ("disabled" if not srv.video_api else "missing_key"),
+                    "model": srv.text_model,
+                    "limits": {"maxDescription": ip_description.MAX_DESCRIPTION},
+                },
+            )
+            return
+
+        if path == "/api/voice/events":
+            if self.require_voice_api():
+                self.handle_voice_events(query)
+            return
 
         if path == "/api/image/config":
             self.send_json(
@@ -327,6 +1038,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "enabled": bool(srv.image_enabled),
                     "reason": "ok" if srv.image_enabled else ("disabled" if not srv.video_api else "missing_key"),
+                    "provider": srv.image_provider,
                     "model": srv.image_model,
                     "limits": {
                         "sizes": list(IMAGE_SIZES),
@@ -352,10 +1064,13 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "enabled": bool(srv.video_enabled),
                     "reason": "ok" if srv.video_enabled else ("disabled" if not srv.video_api else "missing_key"),
+                    "provider": srv.video_provider,
                     "model": srv.model,
+                    "textModel": srv.fal_model if srv.video_provider == "fal" else srv.model,
+                    "imageModel": srv.fal_image_model if srv.video_provider == "fal" else srv.model,
                     "baseUrl": srv.base_url,
                     "limits": {
-                        "duration": [DURATION_MIN, DURATION_MAX],
+                        "duration": [DURATION_MIN if srv.video_provider == "fal" else 4, DURATION_MAX],
                         "resolutions": list(RESOLUTIONS),
                         "ratios": list(RATIOS),
                         "maxPrompt": MAX_PROMPT,
@@ -389,7 +1104,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.fail(exc.code, "upstream_http_error", upstream_error_message(body))
             return
         except (urllib.error.URLError, socket.timeout, OSError) as exc:
-            self.fail(502, "upstream_unreachable", "连不上 TokenHub：%s" % exc)
+            self.fail(502, "upstream_unreachable", "连不上视频服务：%s" % exc)
             return
 
         task = data.get("task") or {}
@@ -418,6 +1133,149 @@ class Handler(SimpleHTTPRequestHandler):
             },
         )
 
+    # ---------- DeepSeek random IP description ----------
+
+    def handle_random_description(self):
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            host = self.headers.get("Host", "").strip()
+            try:
+                origin_netloc = urllib.parse.urlsplit(origin).netloc
+            except ValueError:
+                origin_netloc = ""
+            if not host or origin_netloc.lower() != host.lower():
+                self.close_connection = True
+                self.fail(403, "cross_origin_forbidden", "随机描述接口只允许同源网页调用")
+                return
+        if not self.require_description_api():
+            return
+        try:
+            payload = self.read_json(max_bytes=16 * 1024, too_large_message="随机描述请求体过大")
+            result = self.server.description_generator.generate(payload)
+        except ValueError as exc:
+            self.fail(400, "bad_request", str(exc))
+            return
+        except ip_description.DescriptionError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+            return
+        except urllib.error.HTTPError as exc:
+            raw = exc.read() if hasattr(exc, "read") else b""
+            self.fail(
+                exc.code if exc.code >= 400 else 502,
+                "upstream_http_error",
+                upstream_error_message(raw),
+                {"upstreamStatus": exc.code},
+            )
+            return
+        except (urllib.error.URLError, socket.timeout, OSError) as exc:
+            self.fail(502, "upstream_unreachable", "连不上文本模型服务：%s" % exc)
+            return
+        self.send_json(200, {"ok": True, **result})
+
+    # ---------- Seeduplex voice bridge ----------
+
+    def handle_voice_events(self, query):
+        try:
+            session_id = (query.get("session_id") or [""])[0]
+            session = self.server.voice_manager.get(session_id)
+        except voice_bridge.VoiceError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-store")
+        self.send_header("Connection", "keep-alive")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        disconnected = False
+        try:
+            self.wfile.write(b"retry: 3000\n\n")
+            initial_status = session.current_status_event()
+            if initial_status:
+                self.wfile.write(b"data: " + json_bytes(initial_status) + b"\n\n")
+            self.wfile.flush()
+            while True:
+                event = session.next_event(timeout=15)
+                if event is None:
+                    if session.closed:
+                        event = {"type": "voice.closed"}
+                    else:
+                        self.wfile.write(b": ping\n\n")
+                        self.wfile.flush()
+                        continue
+                raw = json_bytes(event)
+                self.wfile.write(b"data: " + raw + b"\n\n")
+                self.wfile.flush()
+                if event.get("type") == "voice.closed":
+                    break
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            disconnected = True
+        finally:
+            self.close_connection = True
+            if disconnected:
+                # 浏览器事件流消失后停止上游会话，避免无人接收时继续产生音频费用。
+                session.close()
+
+    def handle_voice_post(self, path):
+        if path not in (
+            "/api/voice/session", "/api/voice/audio", "/api/voice/audio_commit",
+            "/api/voice/text", "/api/voice/ip_ready", "/api/voice/cancel", "/api/voice/close",
+        ):
+            self.fail(404, "not_found", "接口不存在")
+            return
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            host = self.headers.get("Host", "").strip()
+            try:
+                origin_netloc = urllib.parse.urlsplit(origin).netloc
+            except ValueError:
+                origin_netloc = ""
+            if not host or origin_netloc.lower() != host.lower():
+                # 请求体尚未读取，关闭连接，避免残留 body 被当作下一条请求解析。
+                self.close_connection = True
+                self.fail(403, "cross_origin_forbidden", "语音接口只允许同源网页调用")
+                return
+        if not self.require_voice_api():
+            return
+        try:
+            payload = self.read_json(
+                max_bytes=voice_bridge.MAX_VOICE_BODY,
+                too_large_message="语音请求体过大，请按 20ms 小包发送音频",
+            )
+            if not isinstance(payload, dict):
+                raise voice_bridge.VoiceError(400, "bad_request", "缺少合法 JSON 请求体")
+            # 即使浏览器误传，也明确拒绝，密钥只允许来自 DOUBAO_API_KEY 配置。
+            if any(key in payload for key in ("apiKey", "api_key", "key", "DOUBAO_API_KEY")):
+                raise voice_bridge.VoiceError(400, "browser_key_forbidden", "浏览器请求不能携带 API Key")
+
+            manager = self.server.voice_manager
+            if path == "/api/voice/session":
+                character = payload.get("character")
+                session_id = manager.create(character)
+                self.send_json(200, {"ok": True, "session_id": session_id})
+                return
+
+            session_id = payload.get("session_id")
+            if path == "/api/voice/audio":
+                manager.append_audio(session_id, payload.get("audio"))
+            elif path == "/api/voice/audio_commit":
+                manager.commit_audio(session_id)
+            elif path == "/api/voice/text":
+                manager.send_text(session_id, payload.get("text"))
+            elif path == "/api/voice/ip_ready":
+                if not manager.mark_ip_preview_ready(session_id):
+                    raise voice_bridge.VoiceError(409, "preview_not_ready", "IP 主形象尚未就绪，不能进入最终确认")
+            elif path == "/api/voice/cancel":
+                manager.cancel(session_id)
+            elif path == "/api/voice/close":
+                manager.close_session(session_id)
+            self.send_json(200, {"ok": True})
+        except ValueError as exc:
+            self.fail(400, "bad_request", str(exc))
+        except voice_bridge.VoiceError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+
     def handle_generate(self):
         srv = self.server
         if not self.require_video_api():
@@ -440,11 +1298,12 @@ class Handler(SimpleHTTPRequestHandler):
             self.fail(400, "prompt_too_long", "生成提示最多 %d 个字符" % MAX_PROMPT)
             return
 
+        duration_min = DURATION_MIN if srv.video_provider == "fal" else 4
         try:
-            duration = int(payload.get("duration") or DURATION_MIN)
+            duration = int(payload.get("duration") or duration_min)
         except (TypeError, ValueError):
-            duration = DURATION_MIN
-        duration = max(DURATION_MIN, min(DURATION_MAX, duration))
+            duration = duration_min
+        duration = max(duration_min, min(DURATION_MAX, duration))
 
         resolution = str(payload.get("resolution") or "480P").upper()
         if resolution not in RESOLUTIONS:
@@ -456,12 +1315,22 @@ class Handler(SimpleHTTPRequestHandler):
 
         frame = payload.get("firstFrame")
         content = [{"type": "text", "text": prompt}]
+        frame_data = None
         if frame:
             if not isinstance(frame, str) or not frame.startswith("data:image/"):
-                self.fail(400, "bad_frame", "首帧必须是 PNG / JPEG 的 data URL")
+                self.fail(400, "bad_frame", "首帧必须是 PNG / JPG / WebP 的 data URL")
                 return
             if len(frame) > MAX_FRAME * 1.4:
                 self.fail(400, "frame_too_large", "首帧图片太大，请换小一点的图")
+                return
+            if srv.video_provider == "fal":
+                try:
+                    frame_data = decode_data_url_image(frame)
+                except ValueError as exc:
+                    self.fail(400, "bad_frame", str(exc))
+                    return
+            elif frame.startswith("data:image/webp"):
+                self.fail(400, "bad_frame", "TokenHub 回顾模式只支持 PNG / JPG 首帧")
                 return
             content.append(
                 {
@@ -472,23 +1341,69 @@ class Handler(SimpleHTTPRequestHandler):
             )
 
         if srv.busy >= 3:
-            self.fail(429, "busy", "本机同时最多跑 3 个视频任务，等一个完成再试")
+            self.fail(429, "busy", "本机同时最多提交 3 个视频任务，等一个提交完成再试")
             return
-
-        body = {
-            "model": srv.model,
-            "content": content,
-            "resolution": resolution,
-            "duration": duration,
-            "aigc_watermark": bool(payload.get("watermark")),
-        }
-        # 图生视频的画幅由首帧决定；文生视频必须显式指定且不能是 adaptive
-        if not frame:
-            body["ratio"] = ratio
 
         srv.busy += 1
         try:
-            data = srv.create_task(body)
+            if srv.video_provider == "fal":
+                upload_started = time.monotonic()
+                image_url = srv.fal_upload_image(*frame_data) if frame_data else None
+                upload_seconds = time.monotonic() - upload_started
+                model = srv.fal_image_model if image_url else srv.fal_model
+                body = {
+                    "prompt": prompt,
+                    "duration": duration,
+                    "resolution": resolution,
+                    "prompt_expansion_mode": "balanced",
+                }
+                if image_url:
+                    body["image_url"] = image_url
+                else:
+                    body["aspect_ratio"] = ratio
+                submit_started = time.monotonic()
+                data = srv.create_fal_task(model, body)
+                submit_seconds = time.monotonic() - submit_started
+                request_id = data.get("request_id")
+                if not request_id or not re.match(r"^[A-Za-z0-9._:-]{8,160}$", str(request_id)):
+                    self.fail(502, "no_task_id", "fal 没有返回有效的 request_id")
+                    return
+                request_id = str(request_id)
+                task_id = "fal-%s:%s" % ("i2v" if image_url else "t2v", request_id)
+                if len(srv.tasks) > 120:
+                    srv.tasks.clear()
+                srv.tasks[task_id] = {
+                    "provider": "fal",
+                    "model": model,
+                    "duration": duration,
+                    "resolution": resolution,
+                    "ratio": ratio,
+                    "status_url": data.get("status_url"),
+                    "response_url": data.get("response_url"),
+                    "saved_at": int(time.time()),
+                }
+                sys.stderr.write(
+                    "[1moji] fal submitted request_id=%s model=%s duration=%s resolution=%s upload=%.2fs submit=%.2fs\n"
+                    % (request_id, model, duration, resolution, upload_seconds, submit_seconds)
+                )
+            else:
+                model = srv.model
+                body = {
+                    "model": model,
+                    "content": content,
+                    "resolution": resolution,
+                    "duration": duration,
+                    "aigc_watermark": bool(payload.get("watermark")),
+                }
+                # 图生视频画幅跟随首帧；文生视频必须显式指定 ratio。
+                if not frame:
+                    body["ratio"] = ratio
+                data = srv.create_task(body)
+                task_id = data.get("task_id")
+                request_id = data.get("request_id")
+                if not task_id:
+                    self.fail(502, "no_task_id", "TokenHub 没有返回 task_id")
+                    return
         except urllib.error.HTTPError as exc:
             raw = exc.read() if hasattr(exc, "read") else b""
             self.fail(
@@ -499,23 +1414,19 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         except (urllib.error.URLError, socket.timeout, OSError) as exc:
-            self.fail(502, "upstream_unreachable", "连不上 TokenHub：%s" % exc)
+            self.fail(502, "upstream_unreachable", "连不上视频服务：%s" % exc)
             return
         finally:
             srv.busy -= 1
-
-        task_id = data.get("task_id")
-        if not task_id:
-            self.fail(502, "no_task_id", "TokenHub 没有返回 task_id：%s" % json.dumps(data, ensure_ascii=False)[:300])
-            return
 
         self.send_json(
             200,
             {
                 "ok": True,
                 "taskId": task_id,
-                "requestId": data.get("request_id"),
-                "model": srv.model,
+                "requestId": request_id,
+                "provider": srv.video_provider,
+                "model": model,
                 "duration": duration,
                 "resolution": resolution,
                 "hasFirstFrame": bool(frame),
@@ -543,6 +1454,17 @@ class Handler(SimpleHTTPRequestHandler):
         if len(prompt) > IMAGE_PROMPT_MAX:
             self.fail(400, "prompt_too_long", "生成提示最多 %d 个字符" % IMAGE_PROMPT_MAX)
             return
+        if payload.get("purpose") == "ip-character":
+            # 浏览器只提交正向提示词；固定排除项由后端追加，且不接受客户端覆盖。
+            if bool(payload.get("transparent")):
+                self.fail(400, "ip_background_conflict", "白底 IP 角色生成不能同时请求透明背景，请改用 ip-cutout 去背")
+                return
+            try:
+                ip_description.validate_image_prompt(prompt)
+                prompt = ip_description.append_fixed_negative_prompt(prompt, IMAGE_PROMPT_MAX)
+            except ip_description.DescriptionError as exc:
+                self.fail(exc.status, exc.code, exc.message)
+                return
 
         size = str(payload.get("size") or "1K").upper()
         if size == "1.5K":
@@ -597,7 +1519,7 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         except (urllib.error.URLError, socket.timeout, OSError) as exc:
-            self.fail(502, "upstream_unreachable", "连不上 TokenHub：%s" % exc)
+            self.fail(502, "upstream_unreachable", "连不上生图服务：%s" % exc)
             return
         finally:
             srv.busy -= 1
@@ -607,13 +1529,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.fail(
                 502,
                 "no_image",
-                "TokenHub 没有返回图片：%s" % json.dumps(data, ensure_ascii=False)[:300],
+                "生图服务没有返回图片：%s" % json.dumps(data, ensure_ascii=False)[:300],
             )
             return
         item = items[0] or {}
         url = item.get("url")
         if not url:
-            self.fail(502, "no_image_url", "TokenHub 没有返回图片地址，请重试")
+            self.fail(502, "no_image_url", "生图服务没有返回图片地址，请重试")
             return
 
         image_id = uuid.uuid4().hex
@@ -625,12 +1547,14 @@ class Handler(SimpleHTTPRequestHandler):
             {
                 "ok": True,
                 "id": image_id,
+                "provider": srv.image_provider,
                 "model": data.get("model") or srv.image_model,
                 "size": item.get("size"),
                 "format": fmt,
                 "background": item.get("background"),
                 "requestId": data.get("request_id"),
-                "usage": data.get("tokenhub_usage"),
+                "seed": data.get("seed"),
+                "usage": data.get("fal_usage") or data.get("tokenhub_usage"),
             },
         )
 
@@ -740,7 +1664,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.fail(exc.code, "upstream_http_error", upstream_error_message(body))
                 return
             except (urllib.error.URLError, socket.timeout, OSError) as exc:
-                self.fail(502, "upstream_unreachable", "连不上 TokenHub：%s" % exc)
+                self.fail(502, "upstream_unreachable", "连不上视频服务：%s" % exc)
                 return
             task = data.get("task") or {}
             url = (task.get("content") or {}).get("url")
@@ -826,6 +1750,53 @@ class Handler(SimpleHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
 
+    # ---------- dynamic public content / uploaded assets ----------
+
+    def serve_content_data(self):
+        try:
+            body = (
+                b"/* 1moji dynamic public content; generated from SQLite. */\n"
+                b"window.MOJI = (function () {\n  return "
+                + json_bytes(self.server.content.public_data())
+                + b";\n})();\n"
+            )
+        except sqlite3.Error:
+            # 不能回退到包含全部旧作品的静态 data.js，否则已下架内容会重新公开。
+            self.fail(503, "content_unavailable", "作品内容暂时无法读取，请稍后重试")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def serve_content_asset(self, asset_id):
+        asset = self.server.content.asset_path(asset_id)
+        if not asset:
+            self.fail(404, "asset_not_found", "图片不存在")
+            return
+        full_path, content_type, _ = asset
+        try:
+            with open(full_path, "rb") as handle:
+                raw = handle.read()
+        except OSError:
+            self.fail(404, "asset_not_found", "图片不存在")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
     # ---------- static files ----------
 
     def translate_path(self, path):
@@ -835,6 +1806,8 @@ class Handler(SimpleHTTPRequestHandler):
         parts = [part for part in path.split("/") if part and part not in (".", "..")]
         if not parts:
             return os.path.join(ROOT, "index.html")
+        if parts[0] == "data":
+            return os.path.join(ROOT, ".blocked-not-found")
         base = parts[-1]
         if base in BLOCKED_FILES or base.startswith(".") or base.lower().endswith(BLOCKED_SUFFIX):
             return os.path.join(ROOT, ".blocked-not-found")
@@ -854,6 +1827,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         verb = getattr(self, "command", None) or "-"
+        if self.path in ("/api/voice/audio", "/api/voice/audio_commit"):
+            return
         if "/api/" in self.path:
             sys.stderr.write("[1moji] %s %s\n" % (verb, self.path))
         elif verb != "GET":
@@ -861,9 +1836,11 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="1moji 本地静态站 + TokenHub 视频代理")
+    parser = argparse.ArgumentParser(description="1moji 本地站点 + 账号会话 + AI 服务代理")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--ssl-cert", help="PEM 格式的 TLS 证书路径")
+    parser.add_argument("--ssl-key", help="PEM 格式的 TLS 私钥路径")
     parser.add_argument(
         "--no-video-api",
         "--no-ai-api",
@@ -872,10 +1849,25 @@ def main():
         help="关闭所有 AI 接口（公网预览用）",
     )
     args = parser.parse_args()
+    if bool(args.ssl_cert) != bool(args.ssl_key):
+        parser.error("--ssl-cert 和 --ssl-key 必须一起提供")
+
+    tls_context = None
+    if args.ssl_cert:
+        tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls_context.load_cert_chain(args.ssl_cert, args.ssl_key)
 
     server = MojiServer((args.bind, args.port), Handler, video_api=not args.no_ai)
+    if tls_context is not None:
+        try:
+            server.socket = tls_context.wrap_socket(server.socket, server_side=True)
+            server.tls_enabled = True
+        except Exception:
+            server.server_close()
+            raise
     shown_host = "127.0.0.1" if args.bind in ("", "0.0.0.0") else args.bind
-    url = "http://%s:%d/index.html" % (shown_host, args.port)
+    scheme = "https" if tls_context is not None else "http"
+    url = "%s://%s:%d/index.html" % (scheme, shown_host, args.port)
 
     print("")
     print("  1moji · 本地服务已启动")
@@ -886,13 +1878,25 @@ def main():
         print("  AI 接口：已关闭（--no-ai-api）")
     else:
         if server.video_enabled:
-            print("  视频生成：已启用 · %s · %s" % (server.model, server.base_url))
+            print("  视频生成：已启用 · %s · %s · %s" % (server.video_provider, server.model, server.base_url))
+        elif server.video_provider == "fal":
+            print("  视频生成：未配置 FAL_KEY（在 .env 填写后重启）")
         else:
-            print("  视频生成：未配置 API Key（复制 .env.example 为 .env 并填写）")
+            print("  视频生成：未配置 TOKENHUB_API_KEY（在 .env 填写后重启）")
         if server.image_enabled:
-            print("  AI 生图：已启用 · %s" % server.image_model)
+            print("  AI 生图：已启用 · %s · %s" % (server.image_provider, server.image_model))
+        elif server.image_provider == "fal":
+            print("  AI 生图：未配置 FAL_KEY（在 .env 填写后重启）")
         else:
             print("  AI 生图：未配置 API Key（TOKENHUB_IMAGE_API_KEY）")
+        if server.text_enabled:
+            print("  随机描述：已启用 · %s" % server.text_model)
+        else:
+            print("  随机描述：未配置 API Key（TOKENHUB_TEXT_API_KEY）")
+        if server.voice_manager.enabled:
+            print("  实时语音：已启用 · %s · %s" % (server.voice_manager.model, server.voice_manager.voice))
+        else:
+            print("  实时语音：未配置 API Key（DOUBAO_API_KEY）")
     print("")
     sys.stdout.flush()
 

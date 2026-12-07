@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理后台 · 1moji</title>
+  <meta name="description" content="1moji 管理后台：账号数据概览、用户搜索、账号状态、管理员角色与操作日志。">
+  <meta name="theme-color" content="#f4eedf">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261206-5">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261206-2">
+  <link rel="stylesheet" href="assets/css/admin-content.css?v=20261206-1">
+</head>
+<body data-page="admin">
+  <a class="skip-link" href="#adminContent">跳到后台内容</a>
+
+  <main class="admin-loading" id="adminLoading" role="status">
+    <span class="brand-mark" aria-hidden="true">1</span>
+    <p class="section-kicker">ADMIN CONSOLE</p>
+    <h1>正在验证管理员权限…</h1>
+    <span class="admin-loading-line" aria-hidden="true"></span>
+  </main>
+
+  <main class="admin-denied" id="adminDenied" hidden>
+    <section class="admin-denied-card" aria-labelledby="deniedTitle">
+      <img src="assets/img/stickers/maodan/shocked.png" alt="惊讶的小毛蛋">
+      <p class="section-kicker" id="deniedKicker">403 · PERMISSION REQUIRED</p>
+      <h1 id="deniedTitle">这里需要管理员权限</h1>
+      <p id="deniedDescription">当前账号可以正常使用网站，但不能进入管理后台。请联系管理员为你开通权限。</p>
+      <div class="admin-denied-actions">
+        <a class="btn btn--ink" href="index.html">返回网站</a>
+        <button class="btn btn--paper" id="deniedSwitch" type="button">切换账号</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="admin-shell" id="adminApp" hidden>
+    <aside class="admin-sidebar" aria-label="后台导航">
+      <a class="brand admin-brand" href="index.html" aria-label="1moji 首页">
+        <span class="brand-mark" aria-hidden="true">1</span>
+        <span class="brand-word">moji<em>表情包制造所</em></span>
+      </a>
+      <div class="admin-console-label"><span aria-hidden="true">✦</span> ADMIN CONSOLE</div>
+      <nav class="admin-nav" aria-label="后台模块">
+        <button class="admin-nav-item is-active" type="button" data-section="overviewSection">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>数据概览</span><small>OVERVIEW</small>
+        </button>
+        <button class="admin-nav-item" type="button" data-section="contentSection">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 17 5-5 4 4 2-2 5 5"/></svg>
+          <span>作品管理</span><small>CONTENT</small>
+        </button>
+        <button class="admin-nav-item" type="button" data-section="usersSection">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19c.5-3.5 2.5-5 6-5s5.5 1.5 6 5M16 5.5a3 3 0 0 1 0 5.8M17 14c2.4.5 3.7 2.1 4 5"/></svg>
+          <span>用户管理</span><small>USERS</small>
+        </button>
+        <button class="admin-nav-item" type="button" data-section="logsSection">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>
+          <span>操作日志</span><small>ACTIVITY</small>
+        </button>
+      </nav>
+      <div class="admin-sidebar-note">
+        <span class="tape" aria-hidden="true"></span>
+        <p>“认真照顾每一个<br>来创作的小伙伴。”</p>
+        <span>— 1moji 管理员手册</span>
+      </div>
+      <div class="admin-sidebar-foot"><span class="status-dot" aria-hidden="true"></span>本地服务 · SQLite 实时数据</div>
+    </aside>
+
+    <div class="admin-workspace">
+      <header class="admin-topbar">
+        <a class="admin-mobile-brand" href="index.html" aria-label="1moji 首页"><span class="brand-mark" aria-hidden="true">1</span><b>管理后台</b></a>
+        <div class="admin-breadcrumb"><span>1moji</span><i>/</i><b>管理后台</b><small>ADMIN</small></div>
+        <div class="admin-topbar-actions">
+          <a class="admin-site-link" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>返回网站</a>
+          <div class="admin-profile">
+            <span class="admin-profile-avatar" id="adminAvatar" aria-hidden="true">管</span>
+            <span><b id="adminName">管理员</b><small>ADMINISTRATOR</small></span>
+          </div>
+          <button class="admin-logout" id="adminLogout" type="button" title="退出登录" aria-label="退出管理员登录">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h5M13 8l4 4-4 4M8 12h9M17 5h2v14h-2"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="admin-content" id="adminContent">
+        <div class="admin-error" id="adminError" role="alert" hidden></div>
+
+        <section class="admin-section" id="overviewSection" aria-labelledby="overviewTitle">
+          <header class="admin-section-head">
+            <div><p class="section-kicker">OVERVIEW · 数据概览</p><h1 id="overviewTitle">今天也来看看，<span>大家玩得怎么样。</span></h1><p>账号、注册趋势和当前会话，都是从本地数据库实时读取的。</p></div>
+            <button class="admin-refresh" id="refreshOverview" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>刷新数据</span></button>
+          </header>
+
+          <div class="admin-stat-grid">
+            <article class="admin-stat-card admin-stat-card--yellow">
+              <div class="admin-stat-top"><span>注册用户</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19c.5-3.5 2.5-5 6-5s5.5 1.5 6 5M17 8h5M19.5 5.5v5"/></svg></div>
+              <strong id="totalUsers">—</strong><p><span id="activeUsers">—</span> 个有效账号</p><small>TOTAL USERS</small>
+            </article>
+            <article class="admin-stat-card admin-stat-card--pink">
+              <div class="admin-stat-top"><span>7 日新增</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19V2"/></svg></div>
+              <strong id="newUsers7Days">—</strong><p>最近一周的新伙伴</p><small>NEW THIS WEEK</small>
+            </article>
+            <article class="admin-stat-card admin-stat-card--blue">
+              <div class="admin-stat-top"><span>有效会话</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v7h7"/><path d="M12 7v5l3 2"/></svg></div>
+              <strong id="activeSessions">—</strong><p>未过期且账号有效的会话</p><small>ACTIVE SESSIONS</small>
+            </article>
+            <article class="admin-stat-card admin-stat-card--mint">
+              <div class="admin-stat-top"><span>有效管理员</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7 3v5c0 4.5-2.5 8-7 10-4.5-2-7-5.5-7-10V6l7-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></div>
+              <strong id="administrators">—</strong><p>至少保留一名管理员</p><small>ADMINISTRATORS</small>
+            </article>
+          </div>
+
+          <div class="admin-overview-grid">
+            <article class="admin-panel admin-chart-panel">
+              <header class="admin-panel-head"><div><p class="section-kicker">REGISTRATION TREND</p><h2>最近 7 天注册趋势</h2></div><span class="admin-soft-badge" id="methodBreakdown">用户名 — · 邮箱 —</span></header>
+              <div class="admin-chart" id="registrationChart" role="img" aria-label="最近七天注册人数柱状图"></div>
+            </article>
+            <article class="admin-panel">
+              <header class="admin-panel-head"><div><p class="section-kicker">NEW FRIENDS</p><h2>最近注册</h2></div><button class="admin-text-link" type="button" data-section="usersSection">查看全部 →</button></header>
+              <div class="admin-recent-users" id="recentUsers"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="admin-section admin-content-section" id="contentSection" aria-labelledby="contentTitle">
+          <header class="admin-section-head admin-section-head--compact">
+            <div><p class="section-kicker">PUBLIC WORKS &amp; IP · 公开作品</p><h2 id="contentTitle">公开作品 / IP 管理 <span class="admin-count-badge" id="contentSummary">—</span></h2><p>维护首页作品的名称、介绍、封面、表情素材、排序和上下架状态。保存后刷新首页即可看到变化。</p></div>
+            <div class="admin-content-actions"><button class="admin-refresh" id="refreshContent" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>刷新内容</span></button><a class="admin-preview-link" href="index.html" target="_blank" rel="noopener">预览首页 ↗</a></div>
+          </header>
+          <div class="admin-content-notice"><span aria-hidden="true">✓</span>每套作品至少保留一枚表情；首页至少保留一套上架作品。图片支持 PNG / JPEG / WebP，单张不超过 5MB。</div>
+          <div class="admin-content-busy" id="contentBusy" role="status" hidden>正在保存作品内容…</div>
+          <div class="admin-work-editor-list" id="contentWorks"><div class="admin-content-loading">正在读取作品内容…</div></div>
+        </section>
+
+        <section class="admin-section admin-users-section" id="usersSection" aria-labelledby="usersTitle">
+          <header class="admin-section-head admin-section-head--compact">
+            <div><p class="section-kicker">USER MANAGEMENT · 用户管理</p><h2 id="usersTitle">账号与权限 <span class="admin-count-badge" id="userTotal">0</span></h2><p>禁用会立即撤销该用户的所有会话；重新启用后可以再次登录。</p></div>
+          </header>
+
+          <form class="admin-filters" id="userFilters">
+            <label class="admin-search" for="userSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="userSearch" type="search" maxlength="100" placeholder="搜索用户名或邮箱…" autocomplete="off"><span class="sr-only">搜索用户</span></label>
+            <label class="admin-select"><span>状态</span><select id="statusFilter"><option value="">全部状态</option><option value="active">有效</option><option value="disabled">已禁用</option></select></label>
+            <label class="admin-select"><span>角色</span><select id="roleFilter"><option value="">全部角色</option><option value="user">普通用户</option><option value="admin">管理员</option></select></label>
+            <button class="btn btn--ink" type="submit">查询</button>
+            <button class="admin-reset" id="resetFilters" type="button">重置</button>
+          </form>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <caption class="sr-only">注册用户列表，可修改账号状态和管理员角色</caption>
+              <thead><tr><th>用户</th><th>注册方式</th><th>角色</th><th>状态</th><th>注册时间</th><th>会话</th><th>操作</th></tr></thead>
+              <tbody id="usersTableBody"><tr class="admin-table-loading"><td colspan="7">正在读取用户…</td></tr></tbody>
+            </table>
+            <div class="admin-empty" id="usersEmpty" hidden><img src="assets/img/stickers/potato/surprised.png" alt=""><h3>没有找到匹配的用户</h3><p>试试更换关键词或筛选条件。</p></div>
+          </div>
+          <div class="admin-pagination"><span id="pageInfo">第 1 / 1 页</span><div><button id="prevPage" type="button" disabled>← 上一页</button><button id="nextPage" type="button" disabled>下一页 →</button></div></div>
+        </section>
+
+        <section class="admin-section admin-logs-section" id="logsSection" aria-labelledby="logsTitle">
+          <header class="admin-section-head admin-section-head--compact"><div><p class="section-kicker">ACTIVITY LOG · 操作日志</p><h2 id="logsTitle">后台最近发生了什么</h2><p>记录角色和账号状态变更，不包含密码、会话令牌或 API Key。</p></div></header>
+          <div class="admin-log-list" id="logsList"></div>
+        </section>
+
+        <footer class="admin-footer"><span>1moji ADMIN · 数据变更实时写入 SQLite</span><span>公开作品与浏览器本地创作不在本后台管理范围内</span></footer>
+      </main>
+    </div>
+  </div>
+
+  <input type="file" id="coverFileInput" accept="image/png,image/jpeg,image/webp" hidden>
+
+  <dialog class="admin-dialog admin-sticker-dialog" id="stickerDialog" aria-labelledby="stickerDialogTitle">
+    <button class="admin-dialog-close" id="closeStickerDialog" type="button" aria-label="关闭表情编辑">×</button>
+    <p class="section-kicker">STICKER ASSET · 表情素材</p>
+    <h2 id="stickerDialogTitle">新增表情</h2>
+    <form id="stickerForm" novalidate>
+      <input type="hidden" id="stickerWorkId">
+      <input type="hidden" id="stickerKey">
+      <div class="admin-sticker-upload">
+        <div class="admin-sticker-preview" id="stickerPreviewWrap"><img id="stickerPreview" alt="待上传表情预览" hidden><span id="stickerPreviewPlaceholder">PNG<br>JPG<br>WebP</span></div>
+        <div><label class="admin-upload-button" for="stickerImageInput">选择图片</label><input type="file" id="stickerImageInput" accept="image/png,image/jpeg,image/webp" hidden><p id="stickerFileName">新增表情必须选择图片；替换图片时也可保留原图。</p></div>
+      </div>
+      <label class="admin-content-field" for="stickerLabel"><span>表情文案</span><input id="stickerLabel" type="text" maxlength="20" placeholder="例如：好耶！" required></label>
+      <fieldset class="admin-mood-picker"><legend>心情标签（选择 1–3 个）</legend><label><input type="checkbox" name="stickerMood" value="开心">开心</label><label><input type="checkbox" name="stickerMood" value="无语">无语</label><label><input type="checkbox" name="stickerMood" value="生气">生气</label><label><input type="checkbox" name="stickerMood" value="委屈">委屈</label><label><input type="checkbox" name="stickerMood" value="摸鱼">摸鱼</label><label><input type="checkbox" name="stickerMood" value="懵圈">懵圈</label></fieldset>
+      <div class="admin-sticker-error" id="stickerFormError" role="alert" hidden></div>
+      <div class="admin-dialog-actions"><button class="btn btn--paper" id="cancelSticker" type="button">取消</button><button class="btn btn--ink" id="saveSticker" type="submit">保存表情</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="admin-dialog" id="contentConfirmDialog" aria-labelledby="contentConfirmTitle">
+    <button class="admin-dialog-close" id="closeContentConfirm" type="button" aria-label="关闭内容操作确认">×</button>
+    <span class="admin-dialog-icon" id="contentConfirmIcon" aria-hidden="true">作</span>
+    <p class="section-kicker">CONFIRM CONTENT ACTION</p>
+    <h2 id="contentConfirmTitle">确认作品操作？</h2>
+    <p id="contentConfirmDescription"></p>
+    <div class="admin-dialog-note">操作会立即保存，并写入后台操作日志。</div>
+    <div class="admin-dialog-actions"><button class="btn btn--paper" id="cancelContentConfirm" type="button">取消</button><button class="btn btn--ink" id="confirmContentAction" type="button">确认操作</button></div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="actionDialog" aria-labelledby="actionTitle">
+    <button class="admin-dialog-close" id="closeActionDialog" type="button" aria-label="关闭操作确认">×</button>
+    <span class="admin-dialog-icon" id="actionDialogIcon" aria-hidden="true">!</span>
+    <p class="section-kicker">CONFIRM ACTION · 操作确认</p>
+    <h2 id="actionTitle">确认操作？</h2>
+    <p id="actionDescription"></p>
+    <div class="admin-dialog-note" id="actionDialogNote">操作会立即写入数据库，并记录到后台日志。</div>
+    <div class="admin-dialog-actions"><button class="btn btn--paper" id="cancelAction" type="button">取消</button><button class="btn btn--ink" id="confirmAction" type="button">确认操作</button></div>
+  </dialog>
+
+  <script src="assets/js/common.js?v=20261206-3" defer></script>
+  <script src="assets/js/admin.js?v=20261206-1" defer></script>
+  <script src="assets/js/admin-content.js?v=20261206-1" defer></script>
+</body>
+</html>

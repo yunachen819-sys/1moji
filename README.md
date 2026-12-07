@@ -11,14 +11,17 @@
 ![压缩素材](docs/preview-compress.jpg)
 ![动态 MP4 转 GIF](docs/preview-compress-mp4.jpg)
 
-网站左侧是**四个一级页面**，顺序固定为：
+网站导航包含**四个原有页面 + 一个独立语音对话入口**：
 
 1. **首页** → `index.html`：公开展示的作品集，顶部三张角色卡轮换放映室（每张 8 段视频）+ 下方三套作品。
 2. **表情包生成** → `studio.html`：一条长页面完成「主题 → 风格 → 性格 → IP 形象 → 静态 / 动态 → 配置表情包」。
 3. **工具箱** → `toolbox.html`：6 项表情包上架规格速查 + 单项压缩；点任意卡片进入 `compress.html`。
 4. **我的创作** → `creations.html`：只收你自己生成保存的表情包和浏览历史，和公开展示的作品分开。
+5. **语音对话** → `chat.html`：独立入口位于导航最末端；首页「开始生成」也保留进入同一语音灵感室。
 
 首页只负责公开展示，不再混入「浏览历史 / 生成保存」；保存过的整套表情会进入「我的创作」。
+
+首页主按钮「开始生成」会先进入 `chat.html` 语音灵感室：和现有 IP 描述想要的形象，模型整理并确认设定后，只在当前对话页生成 1 个 IP 主形象；不满意可以继续说并按新设定重新生成。满意并再次确认后，会带着这张主形象进入完整表情包生成页，在那里生成整套表情。语音模型使用豆包 Seeduplex，首次配置请看 **[豆包语音配置指南](docs/VOICE_CHAT.md)**。
 
 ## 如何打开
 
@@ -32,9 +35,110 @@
 
 ```bash
 cd 1moji-site
-python3 -m http.server 8787 --bind 127.0.0.1
+python3 server.py --port 8787 --bind 127.0.0.1
 # 然后打开 http://127.0.0.1:8787/index.html
 ```
+
+如果只用 `python3 -m http.server 8787` 启动静态站，作品展示、本地图片处理和游客模式仍可使用，但登录、注册、语音、AI 生图和 AI 短片接口都不可用。
+
+## 登录、注册与游客模式
+
+![登录页](docs/preview-auth-desktop.png)
+![手机登录页](docs/preview-auth-mobile.png)
+
+打开 <http://127.0.0.1:8787/auth.html>，或点击任意页面右上角的「登录 / 注册」：
+
+- **用户名注册**：2–20 位中文、字母、数字、下划线或短横线 + 密码。
+- **邮箱注册**：邮箱 + 密码；注册后自动登录，之后也能用邮箱登录。当前本地版本**不发送验证码、不标记邮箱已验证**。
+- **登录**：用户名或邮箱 + 密码；可选 30 天保持登录，未勾选时服务器会话最长 1 天。
+- **游客模式**：点击「先逛逛，不急着注册」，不创建账号、不需要登录，直接进入首页体验；顶栏会显示「游客模式」。
+- **账户状态**：登录后顶栏显示用户名 / 邮箱前缀，点击名字进入「我的创作」，旁边按钮退出登录。
+
+账号数据保存在 `data/moji.db`（已加入 `.gitignore`，静态服务也禁止访问整个 `data/` 目录）。密码使用 PBKDF2-HMAC-SHA256 加盐哈希，不保存明文；随机会话令牌只以 SHA-256 哈希形式落库，浏览器使用 `HttpOnly + SameSite=Lax` Cookie。接口包含同源校验、IP + 账号双维度原子限流和请求体大小限制。
+
+> **当前边界**：这是可在本机使用的账号功能，不是完整的公网认证服务。作品、浏览历史和 AI 短片仍保存在当前浏览器 `localStorage / IndexedDB`，**不会随账号云同步**。正式上线还需 HTTPS、邮箱验证码、找回密码、持久化限流、数据库备份、账号数据同步和相应隐私合规流程。
+
+账号离线测试：
+
+```bash
+PYTHONPATH=. python3 -B -m unittest tools.test_auth -v
+# 本机安装 Google Chrome 时，还可跑真实浏览器回归（使用临时数据库）：
+node tools/test_auth_browser.mjs
+```
+
+浏览器回归覆盖两种注册、成功 / 失败登录、自动登录、退出、游客进入、退出 503 / 超时兜底、安全跳转、协议弹窗、桌面和 390px 手机布局，并生成 `docs/preview-auth-*.png`。
+
+## 管理后台 · 用户与数据概览
+
+![管理后台](docs/preview-admin-desktop.png)
+![手机管理后台](docs/preview-admin-mobile.png)
+
+### 设置第一个管理员
+
+1. 用新版 `server.py` 启动网站，先在登录页注册一个普通账号。
+2. 在项目目录运行本机命令（把标识换成实际用户名或邮箱）：
+
+   ```bash
+   python3 admin.py set-admin 用户名或邮箱
+   python3 admin.py list-admins
+   ```
+
+3. 打开 <http://127.0.0.1:8787/admin.html>，或使用该账号登录后点击顶栏的「后台」入口。
+
+授权只在本机命令中完成，**没有网页自助提权入口**。新版服务运行期间授权立即生效；从旧版升级时需要先重启服务。`start.command` / `start-lan.command` 会检查 `/api/admin/config` 和 `/api/content/config`，避免误复用没有后台或内容管理接口的旧进程。
+
+取消管理员可运行 `python3 admin.py remove-admin 用户名或邮箱`。系统会阻止禁用 / 降级当前自己的账号，也会保留至少一名有效管理员；取消最后一名管理员前，需要先授予另一个有效账号。
+
+### 后台模块
+
+- **数据概览**：注册用户、有效账号、7 日新增、有效会话、有效管理员、用户名 / 邮箱注册构成、7 日注册趋势和最近注册。
+- **用户管理**：按用户名 / 邮箱搜索，按状态 / 角色筛选，分页查看；可以禁用 / 启用账号、设置 / 取消管理员。
+- **账号状态**：禁用会立即撤销该用户全部会话并阻止登录，但不删除账号；重新启用后需要重新登录，旧 Cookie 不会复活。账号状态检查与会话创建位于同一写事务，登录 / 禁用并发时也不会留下可复活会话。
+- **角色变更**：现有会话会实时读取最新角色，无需重新登录；普通用户直接请求后台 API 会得到 403。
+- **操作日志**：记录操作管理员、目标用户、角色 / 状态变更和时间；本机命令授权显示为「本机命令」。日志不包含密码、会话令牌或 API Key。
+
+后台账号接口包括 `GET /api/admin/overview`、`GET /api/admin/users`、`POST /api/admin/users/status` 和 `POST /api/admin/users/role`，全部要求有效管理员会话；写接口同时要求同源 JSON 请求。公开作品保存在服务端内容表中，个人创作与浏览历史仍只保存在用户浏览器，后台不能查看这些私人数据。
+
+后台离线测试：
+
+```bash
+PYTHONPATH=. python3 -B -m unittest tools.test_admin -v
+# 账号 + 后台一起回归：
+PYTHONPATH=. python3 -B -m unittest tools.test_auth tools.test_admin -v
+```
+
+同一个 `tools/test_auth_browser.mjs` 还会继续验证本机命令授权、后台概览、作品编辑、上下架、素材上传、用户搜索、禁用 / 恢复、角色变更、日志、管理员入口、普通用户 403 和手机后台，并生成 `docs/preview-admin-*.png`。
+
+## 公开作品 / IP 管理
+
+![公开作品管理](docs/preview-admin-content.png)
+
+后台左侧「作品管理」可以维护现有小毛蛋、马咩猪、土豆地雷三套公开 IP：
+
+- **作品信息**：名称、副标题、一句话介绍、详细介绍，保存后同步更新首页卡片和作品详情。
+- **封面**：上传并预览新封面；支持 PNG / JPEG / WebP，单张不超过 5MB，不接受 SVG 或任意文件路径。
+- **表情素材**：新增、替换图片、修改文案与 1–3 个心情标签、调整顺序、删除素材；每套最多 24 枚。
+- **上下架**：下架后从首页作品卡、筛选和放映室隐藏，后台内容与素材保留，可以重新上架。
+- **排序**：通过上移 / 下移调整作品顺序，通过前移 / 后移调整每套表情顺序。
+- **操作日志**：记录作品信息、封面、上下架、表情增删改和排序操作，不包含图片路径、密码或会话令牌。
+
+首次创建内容表时会导入原有三套作品和 24 枚表情，之后以后台保存为准。当前只支持编辑现有三套 IP，**不提供删除整套 IP 或新建整套作品的入口**。每套作品至少保留一枚表情，上架作品必须有封面，首页至少保留一套上架作品。
+
+新版 `server.py` 会把 `/assets/js/data.js` 动态生成为与原结构兼容的数据，首页无需单独调用管理接口；只输出已上架内容。作品数量、筛选按钮、详情编号和放映室角色数量会同步变化，放映室最多使用每套前 8 枚表情，作品详情展示全部已上架素材。
+
+上传图片写入 `data/content_assets/`（整个 `data/` 目录已禁止静态访问），通过随机 `/api/content/assets/{id}` 地址提供公开图片。图片会校验格式、大小和文件签名；替换或删除后，不再被引用的上传图片会自动清理，原始静态素材不受影响。
+
+内容管理接口为 `GET /api/admin/content` 及 `/api/admin/content/work/*`、`/api/admin/content/sticker*`，全部要求管理员会话和同源 JSON 写请求。`GET /api/content/config` 仅用于启动器识别新版内容服务。
+
+内容离线测试：
+
+```bash
+PYTHONPATH=. python3 -B -m unittest tools.test_content -v
+# 账号 + 用户后台 + 作品内容一起回归：
+PYTHONPATH=. python3 -B -m unittest tools.test_auth tools.test_admin tools.test_content -v
+```
+
+真实 Chrome 回归还覆盖修改名称后验证首页、下架后验证隐藏、重新上架、真实 PNG 封面上传、表情新增 / 编辑 / 删除与日志。
 
 ## 内网访问
 
@@ -46,6 +150,17 @@ python3 -m http.server 8787 --bind 127.0.0.1
 
 macOS 防火墙或路由器的「设备隔离 / AP 隔离」可能会阻止访问；遇到打不开时先检查这两项。这个链接暴露的是本机当前目录下的静态站点，同一网络内的人都能访问，不需要时请关闭终端或按 `Ctrl+C` 停止。
 
+### 局域网语音（HTTPS）
+
+普通 `http://局域网IP:8787` 不是浏览器允许使用麦克风的安全上下文。需要在手机或其他电脑上使用语音时：
+
+1. 双击 **`start-lan-https.command`**。它会保留 HTTP `8787`，并新增 HTTPS `8788`。
+2. 首次在每台设备上打开终端打印的 `证书下载` 地址，下载并信任 **`1moji LAN Root CA`**。这是这台 Mac 生成的私有根证书，只应用于本项目的局域网访问。
+3. 打开终端打印的 HTTPS `语音对话` 地址，类似 `https://10.10.10.26:8788/chat.html`，允许浏览器使用麦克风。
+4. 如果局域网 IP 变化，先停止旧的 HTTPS 启动器，再重新运行即可更新站点证书；私有根证书保持不变，无需重复安装。
+
+HTTPS 启动器同时支持命令行 `zsh start-lan-https.command --no-open`，用于不自动打开浏览器的后台启动。
+
 ## 公网临时访问
 
 如果要把站点临时发到公网：
@@ -56,61 +171,106 @@ macOS 防火墙或路由器的「设备隔离 / AP 隔离」可能会阻止访�
 
 Quick Tunnel 不需要 Cloudflare 账号，但地址是随机临时的，没有可用性保证；关闭终端、按 `Ctrl+C`、网络切换或 Cloudflare 回收隧道后，链接都会失效（表现为 `ERR_NAME_NOT_RESOLVED`）。需要固定域名和长期公网访问时，建议改用 Cloudflare Named Tunnel，或把静态站点部署到 Vercel / Netlify / 国内对象存储。
 
-## AI 生图（Seedream）
+## AI 语音对话（Seeduplex）
+
+`chat.html` 支持小毛蛋、马咩猪、土豆地雷三个现有人设，界面采用「上方 IP 状态区 + 下方最近两轮纯文本实时字幕」，不使用传统聊天气泡。浏览器采集 16kHz PCM，后端通过 WebSocket 连接豆包实时语音模型 3.0，前端用 SSE 接收识别文本、回复文本和 24kHz PCM 音频。底部输入框支持手动文字对话，Enter 发送、Shift+Enter 换行，文字通过 `conversation.item.create` 与语音共用会话，纯文字模式不会主动打开麦克风。模型调用 `generate_ip` 后先进入待确认状态并复述设定；用户随后明确确认，系统只会在当前对话页生成 1 个 IP 主形象，不生成表情包。用户不满意可继续语音修改并重新生成。用户表示满意后，系统会再次询问是否最终采用；第二次确认后调用 `confirm_ip`，带着已确认的主形象进入 `studio.html`，在那里选择形式并生成整套表情。面板中保留「去完整生成页编辑」入口。
+
+在 `.env` 中配置：
+
+```bash
+DOUBAO_API_KEY=你的豆包语音Key
+DOUBAO_VOICE_MODEL=1.2.6.1
+DOUBAO_VOICE_ID=zh_female_vv_uranus_bigtts
+```
+
+修改后重启 `server.py`。语音 Key 与 TokenHub Key 不通用，也不会发送到浏览器。API 开通、后付费价格、麦克风权限和故障排查见 **[docs/VOICE_CHAT.md](docs/VOICE_CHAT.md)**。公网 `--no-ai-api` 模式下语音接口保持关闭。
+
+## AI 随机描述（DeepSeek-V4.1-Flash）
+
+「生成 IP 形象 → 随机生成描述」已接入 TokenHub 的 **DeepSeek-V4.1-Flash**（模型 ID：`deepseek-v4.1-flash`）。用户必须先选好主题、风格和性格，快捷类型可选；浏览器只提交这些选项与近期描述，不提交 API Key。
+
+在 `.env` 中配置：
+
+```bash
+TOKENHUB_TEXT_API_KEY=sk-你的文本模型Key
+TOKENHUB_TEXT_MODEL=deepseek-v4.1-flash
+TOKENHUB_TEXT_TIMEOUT=60
+```
+
+不填 `TOKENHUB_TEXT_API_KEY` 时，会依次复用 `TOKENHUB_IMAGE_API_KEY`、`TOKENHUB_API_KEY`。修改后重启 `server.py`，并确认 TokenHub 控制台已开通该模型；未配置 Key 时按钮会明确报错，不会用前端固定文案冒充模型结果。模型与协议见 [TokenHub 语言模型调用概览](https://cloud.tencent.com/document/product/1823/130079)。该模型默认开启深度思考，本功能按 [DeepSeek 调用指南](https://cloud.tencent.com/document/product/1823/132248)显式传入 `thinking: {"type": "disabled"}`，让短提示词任务直接返回正文。
+
+后端每次随机抽取表情、动作、配饰、细节、轮廓和配色组成“设计签”，其中表情和动作词库会跟随首选性格；设计签与用户选项一起发给模型，并结合服务端近期 16 条和浏览器近期 8 条结果避重。模型只返回一段角色设计正向提示词，后端清理 Markdown / 前缀，拦截额外说明、负面提示词及常见现有角色或品牌名；重复或不合规时最多重新请求一次，历史检查与写入在并发下保持原子性。最终描述由后端补齐用户参数与「卡通贴纸表情包，粗轮廓，平涂，纯白背景」，上限 260 字，不返回额外说明。选项变化会作废旧 AI 描述，新随机描述会使旧 IP 失效，候选生成与采用期间会锁定相关输入。
+
+本地接口：`POST /api/ip-description/random`，请求字段为 `theme`、`styles`、`personalities`、可选 `entity` 和 `previousPrompts`；`GET /api/ip-description/config` 用于启动器识别服务版本与配置。随机接口仅允许同源调用，上游地址为 `POST /v1/chat/completions`。修改后端后必须重启服务；启动器也会检查该配置接口，避免误复用没有随机描述路由的旧进程。
+
+白底 IP 角色生成请求使用 `purpose=ip-character`。由于当前生图接口没有独立 `negative_prompt` 参数，后端会把固定的版权、近似设计、文字、水印、非纯白背景等排除项拼入自然语言提示词；这部分不接受浏览器覆盖。采用角色后在浏览器本地清除与边缘连通的纯色背景，不再调用第二次模型去背；角色内部未与边缘连通的白色区域会保留。原创约束和避重机制用于降低风险，不构成法律意义上的零相似保证。
+
+离线测试（所有模型响应均为模拟，不产生费用）：
+
+```bash
+PYTHONPATH=. python3 -m unittest tools.test_ip_description -v
+node tools/test_studio_random_description.js
+```
+
+## AI 生图（fal · FLUX.2 Pro Edit）
 
 ![AI 生图](docs/preview-ai-image.jpg)
 
-生成页第 6 步下方有「AI 生图」面板：用腾讯云 TokenHub 的 `seedream-image-v5.0-pro` 文生图 / 参考生图，可选 1K–2K、透明 PNG，还能勾选「带上当前 IP 当参考图」保持角色一致。生成的图可以下载，也可以一键设为「AI 短片」的首帧。
+生成页第 6 步在添加静态组合后会立即自动调用 fal 的 `fal-ai/flux-2-pro/edit`。当前 IP 参考图由后端上传到 fal CDN，并以 `image_urls` 数组提交；没有参考图的 IP 候选请求会使用服务端缓存的 1024×1024 白底底图。静态模型只负责角色、表情和动作，提示词明确禁止生成文字；用户文案由浏览器使用本地字体逐字绘制，避免模型写错中文。透明结果还会在本地清除与边缘连通的统一背景。页面不再显示额外设置区或生成按钮，生成进度、排版后原图预览和「原版下载」都留在组合卡片内，连续添加多组时自动排队。
 
 ### 配置
 
-在 `.env` 里补生图 Key（和视频 Key 可以不同；不填 `TOKENHUB_IMAGE_API_KEY` 时会复用 `TOKENHUB_API_KEY`）：
+生图与视频共用服务端 `FAL_KEY`，在 `.env` 中设置：
 
 ```bash
-TOKENHUB_IMAGE_API_KEY=sk-你的生图Key
-TOKENHUB_IMAGE_MODEL=seedream-image-v5.0-pro
-TOKENHUB_IMAGE_TIMEOUT=240
+IMAGE_PROVIDER=fal
+FAL_KEY=你的falKey
+FAL_FLUX_EDIT_MODEL=fal-ai/flux-2-pro/edit
+FAL_IMAGE_TIMEOUT=240
 ```
 
-改完重启站点，`.env` 只在启动时读取。
+改完重启站点，`.env` 只在启动时读取。Key 不会进入 HTML、JavaScript 或接口响应。需要回退旧生图服务时，可设置 `IMAGE_PROVIDER=tokenhub`，并保留 `TOKENHUB_IMAGE_API_KEY` 与 `TOKENHUB_IMAGE_MODEL=seedream-image-v5.0-pro`。
 
 ### 本地接口
 
 | 本地接口 | 作用 |
 | --- | --- |
-| `GET /api/image/config` | 前端读取模型、尺寸和提示词限制 |
+| `GET /api/image/config` | 前端读取服务方、模型、尺寸和提示词限制 |
 | `POST /api/image/generate` | 提交生成：`prompt`、`size`、`transparent`、`references`（data URL 数组） |
-| `GET /api/image/{id}/file` | 同源下载 PNG / JPEG |
+| `GET /api/image/{id}/file` | 同源预览 / 下载 PNG / JPEG |
 
-上游接口是 `POST /v1/wand/si-image/generation`。
+上游使用 `https://queue.fal.run/fal-ai/flux-2-pro/edit` 异步队列和 fal CDN 上传。服务端只轮询查询，不因网络抖动重复提交付费任务，并记录 request_id、引用图数量、上传和模型耗时。
 
 ### 参数与费用
 
-- 模型 `seedream-image-v5.0-pro`：文生图、参考生图（最多 10 张参考图）；站点默认只带当前 IP 的 1 张。
-- 清晰度 1K / 1.5K / 2K；提示词 ≤ 600 字符。
-- 透明背景会请求 `background=transparent` + PNG，适合直接当贴纸；不透明时默认 JPEG。
-- 单张通常 30–120 秒，带参考图或透明背景会更慢。每次生成都计入 TokenHub 用量，页面不会自动重试提交。
+- 输入使用 `image_urls` 数组，输出读取 `images[0].url`，不会误用视频模型的 `video.url`。
+- 固定 `image_size=auto`、`safety_tolerance=2`、`enable_safety_checker=true`、`sync_mode=false`；普通请求输出 JPEG，透明去背请求输出 PNG。
+- 透明请求会向模型追加透明 alpha 通道与干净边缘提示，并在浏览器本地移除与边缘连通的统一背景；网页卡片底色不会写入下载 PNG。复杂或非均匀背景仍应以导出图的 alpha 通道检查结果为准。
+- 费用由输入和输出百万像素数决定；多图或较大图片可能增加费用，以 [FLUX.2 Pro Edit 模型页](https://fal.ai/models/fal-ai/flux-2-pro/edit) 和 fal 控制台为准。
+- 每添加一个组合都会自动调用一次模型并计费。生成需要等待上传和队列处理，页面不会自动重复提交。
 
-## AI 短片（视频生成）
+## AI 短片（fal · MiniMax H3 Max Turbo）
 
 ![AI 短片](docs/preview-ai-video.jpg)
 
-生成页第 6 步下方有「AI 短片」面板：把当前 IP 形象当作首帧，通过腾讯云 TokenHub 的 `minimax-video-h3-lite` 生成 4–15 秒 MP4，可预览和下载；不再单独显示「镜头描述」输入框，会自动按当前组合生成镜头提示词，时长和清晰度仍可设置。
+生成页第 6 步在添加动态组合后会立即自动把当前 IP 形象或 AI 生图当作首帧，通过 fal 的 `minimax/h3-max-turbo/image-to-video` 生成 MP4；没有首帧时改用 `minimax/h3-max-turbo/text-to-video`。固定使用 **2 秒 / 768P**，不再显示额外设置区或生成按钮。排队、生成、原版预览和下载均在卡片内完成；连续添加多组时自动排队，并自动保存原版。
 
 ### 配置
 
-1. 把 `.env.example` 复制为 `.env`。
-2. 填入 TokenHub API Key（控制台：<https://console.cloud.tencent.com/tokenhub/apikey>）：
+1. 在 [fal Keys 控制台](https://fal.ai/dashboard/keys) 创建 Key，消费现成模型时使用 `API` 权限预设即可。
+2. 把 `.env.example` 复制为 `.env`，填入：
 
    ```bash
-   TOKENHUB_API_KEY=sk-你的Key
-   TOKENHUB_BASE_URL=https://tokenhub.tencentmaas.com
-   TOKENHUB_VIDEO_MODEL=minimax-video-h3-lite
+   VIDEO_PROVIDER=fal
+   FAL_KEY=你的falKey
+   FAL_MODEL=minimax/h3-max-turbo/text-to-video
+   FAL_IMAGE_MODEL=minimax/h3-max-turbo/image-to-video
+   FAL_TIMEOUT=60
    ```
 
 3. 重启站点。`.env` 只在服务启动时读取，改完要重新启动。
 
-`.env` 已加入 `.gitignore`，不会提交；API Key 只在本机 `server.py` 里使用，浏览器拿不到，也不会出现在页面源码里。新加坡地域请把 `TOKENHUB_BASE_URL` 换成 `https://tokenhub-intl.tencentmaas.com`（Key 也要是那个地域的）。
+`.env` 已加入 `.gitignore`；`FAL_KEY` 只在本机 `server.py` 里使用，不会出现在 HTML、JavaScript 或接口响应里。首帧会先由后端上传到 fal CDN，再提交模型；浏览器始终只调用同源 `/api/video/*`。
 
 ### 启动方式
 
@@ -120,28 +280,28 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 - **局域网**：双击 `start-lan.command`。同一 Wi-Fi 下的人也能用你的 Key 生成视频，不用时请关闭。
 - **公网**：`start-public.command` 改用 8788 端口并带 `--no-ai-api`，公网链接不会暴露 Key，AI 生图 / AI 短片面板都会提示不可用。
 
-直接双击 HTML、或用 `python3 -m http.server` 启动时，页面其它功能正常，但 AI 短片会提示「视频服务没连上」。
+直接双击 HTML、或用 `python3 -m http.server` 启动时，页面其它本地功能正常，但语音对话、AI 生图和 AI 短片都会提示服务未连接。
 
 ### 本地接口
 
-浏览器只和本机说话，由 `server.py` 转发到 TokenHub：
-
 | 本地接口 | 作用 |
 | --- | --- |
-| `GET /api/video/config` | 前端读取模型和参数限制，不返回 Key |
-| `POST /api/video/generate` | 提交任务：`prompt`、`firstFrame`（可选 data URL）、`duration`、`resolution` |
-| `GET /api/video/tasks/{task_id}` | 查询进度，成功后返回签名视频地址 |
-| `GET /api/video/tasks/{task_id}/file` | 同源下载 MP4（带 `?name=` 指定文件名） |
+| `GET /api/video/config` | 前端读取服务方、模型和参数限制，不返回 Key |
+| `POST /api/video/generate` | 提交任务：`prompt`、`firstFrame`（可选 data URL）、`duration`、`resolution`、`ratio` |
+| `GET /api/video/tasks/{task_id}` | 查询 fal 队列；完成后读取模型结果 |
+| `GET /api/video/tasks/{task_id}/file` | 同源播放 / 下载 MP4（支持 Range 和 `?name=` 文件名） |
 
-上游接口是 `POST /v1/wand/minimax-video-v2/generation` 和 `GET /v1/wand/minimax-video-v2/tasks/{task_id}`。
+上游使用 `https://queue.fal.run` 的异步队列和 `https://rest.fal.ai/storage/upload/initiate` 的首帧上传接口，无需额外安装 Python 包。fal 返回的媒体地址可能过期，需要长期保留时请下载原版；页面也会在生成后尝试保存到「我的创作」。
 
 ### 参数与费用
 
-- 模型 `minimax-video-h3-lite`：文生 / 图生（首帧 / 首尾帧）/ 多模态参考生；站点只用「首帧 + 文案」。
-- 时长 4–15 秒；清晰度 480P / 768P（不支持 2K，传 1080P / 2K 会静默降到 768P）。480P + 4 秒最省。
-- 画幅跟随首帧（1:1）；只有文生视频才需要 `ratio`。
-- 每次生成都会计入 TokenHub 用量。页面不会自动重试提交，失败也不会偷偷重复扣费；网络抖动只重试「查询」，不重试「提交」。
-- 生成失败时面板会显示上游原因；更完整的任务记录在 TokenHub 控制台。
+- 图生视频：`minimax/h3-max-turbo/image-to-video`；文生视频：`minimax/h3-max-turbo/text-to-video`。
+- 站点时长 2–15 秒，清晰度 480P / 768P，提示词扩展固定为 `balanced`；模型实际输出可能比请求时长久约 0.7 秒。
+- 图生视频画幅跟随首帧（本站为 1:1）；文生视频使用 `aspect_ratio`。
+- 费用按实际生成秒数计算，组合卡片固定 **2 秒 + 768P** 以优先保证清晰度。价格与余额以 [fal 模型页](https://fal.ai/models/minimax/h3-max-turbo/image-to-video) 和控制台为准。
+- 每次提交都会消耗 fal 额度。页面不会自动重试提交；网络抖动只重试「查询」，避免重复创建付费任务。
+- 服务端日志记录模型、时长、分辨率、request_id、上传和提交耗时，不记录 API Key；更完整的任务详情在 fal 控制台。
+- 如需临时回退旧视频服务，可在 `.env` 设置 `VIDEO_PROVIDER=tokenhub`，并保留 `TOKENHUB_API_KEY`、`TOKENHUB_VIDEO_MODEL` 配置。
 
 ## 页面结构
 
@@ -162,9 +322,9 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 1. **选择主题**：16 个场景主题（万能通用 / 网络热点 / 节日 / 考试学习 / 工作职场 / 情侣 / 毕业 / 朋友圈 / 红包相关 / 游戏 / 运动健身 / 怼人斗图 / 群聊必备 / 节气 / 邀约 / 励志），也可以写自定义主题。选 1 个。
 2. **选择风格**：推荐风格 7 个、基础风格 13 个、进阶专业 14 个，最多选 5 个，也可以添加自定义风格。第一个选中的风格会成为主视觉。
 3. **选择性格**：性格标签 21 个 + 进阶专业词 12 个，最多选 5 个。第一个选中的性格会决定 IP 的出场表情和一句介绍。
-4. **生成 IP 形象**：选快捷类型（人物 / 动物 / 植物 / 食物 / 物品）或直接写描述，AI 一次生成 3 个全新形象方案；点击某个方案就直接采用并自动去背成透明 PNG，不需要再点确认按钮；可继续优化直到满意，随后自动进入静态 / 动态选择。
-5. **选择表情包形式**：IP 形象生成后解锁。静态表情包轻量、适合微信；动态表情包是循环动效演示。
-6. **配置表情包组合**：三列分别选「表情 / 动作 / 文案」，表情和动作必选、文案可选；只有当前选中的标签会置灰，其他标签仍可换选，添加组合前可点「重选」取消。每个组合在预览卡里都有独立的「生成」按钮，底部不再显示「上一步 / 生成整套表情包」操作栏。静态组合生成带动作标记的静态图；动态组合逐条录制循环 WebM 动效，并直接以视频展示。
+4. **生成 IP 形象**：选快捷类型（人物 / 动物 / 植物 / 食物 / 物品）或直接写描述，也可在选好主题、风格、性格后点击「随机生成描述」，由 DeepSeek 按随机设计签生成原创正向提示词；AI 一次请求 3 个全新形象方案。点击任一候选图会直接采用该形象并进入后续创作，没有额外的「使用该形象」确认按钮；需要多个主角时可点击「保留 3 个」。若部分方案失败，可点击「补生成缺少的方案」，只补失败数量、不重做已成功图片。多个已选形象以 A / B / C 缩略图展示，点击可切换当前主角。采用时在浏览器本地清除边缘连通的统一背景，不再额外调用去背模型。
+5. **选择表情包形式**：IP 形象生成后解锁。静态使用 FAL FLUX.2 Pro Edit 高清图片；动态使用 FAL 生成 MP4 短片。
+6. **配置表情包组合**：三列分别选「表情 / 动作 / 文案」，表情和动作必选、文案可选；只有当前选中的标签会置灰，其他标签仍可换选，添加组合前可点「重选」取消。点击「添加为组合」后立即自动生成，无需再点生成按钮；静态使用 FLUX.2 Pro Edit 自动尺寸 PNG / JPEG、动态固定 768P MP4，生成进度、结果预览和原版下载都在对应卡片内完成。连续添加多组会自动排队，切换静态 / 动态时已有组合也会自动生成。
 
 流程是分区可见的：1–4 步都能直接选择，5–6 步会在 IP 和形式完成后解锁；顶部进度显示完成度，已移除「下一步」按钮，选择和 IP 采用会自动进入对应区域。选择折回修改时，已生成的 IP 和整套结果会失效，需要重新生成。
 
@@ -185,7 +345,7 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 
 只展示当前浏览器里的个人内容，不参与公开展示：
 
-- **生成保存**：显示从生成页保存下来的整套封面，支持单张下载和删除。
+- **生成保存**：每套只显示一张 IP 形象封面，点击进入 `creation.html?id=...` 查看完整一套；新生成的保存会记录每枚表情，旧记录只有封面时会明确提示。
 - **浏览历史**：显示最近浏览过的作品，可继续用同一个角色生成。
 - **清空当前列表**：分别清空生成保存或浏览历史。
 - 数据只保存在当前浏览器 `localStorage`，不会上传服务器；换浏览器或清缓存后不会跟随。
@@ -204,15 +364,17 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 ## 已实现的小功能
 
 - 16 个主题、34 个风格、33 个性格标签，主题单选、风格 / 性格最多各选 5 个
-- 自定义主题、自定义风格、随机描述
+- 自定义主题、自定义风格、DeepSeek 随机原创描述（随机设计签 + 近期结果避重）
 - 作品筛选、搜索、随机看一套
 - 浏览历史自动记录，可清空
 - 整套表情保存到 `localStorage`，可下载封面、删除、清空
 - 放映室：每个角色 8 段完整播完再切换 / 左右滑动换表情包 / 卡内圆点换表情 / 暂停 / 静音
 - 工具箱独立页：6 项上架规格速查，点卡片进入单项压缩
-- AI 生图：调 TokenHub `seedream-image-v5.0-pro` 文生图 / 参考生图，支持透明 PNG、下载、设为短片首帧
-- AI 短片：把 IP 形象或 AI 生图当首帧，调 TokenHub `minimax-video-h3-lite` 生成 MP4，可预览 / 下载
+- AI 生图：调 fal `fal-ai/flux-2-pro/edit` 参考图编辑，支持 PNG / JPEG、原版下载、设为短片首帧
+- AI 短片：把 IP 形象或 AI 生图当首帧，调 fal `minimax/h3-max-turbo/image-to-video` 生成 MP4，可预览 / 下载
 - 首页作品卡 → 生成页的深链接预填
+- Seeduplex 语音对话 → Function Calling 整理设定 → 生成页自动预填并生成
+- 三个现有 IP 对话人设、实时 transcript、PCM 语音播放、后台自动结束会话
 - 响应式：桌面固定左侧栏，平板 / 手机改为底部导航
 - 键盘焦点、`prefers-reduced-motion` 适配
 
@@ -222,29 +384,50 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 | --- | --- | --- |
 | 静态 | 所选尺寸 PNG（240 / 512 / 1024） | 1600 宽整套排版预览 PNG |
 | 动态 | 所选尺寸 PNG 单帧 | 循环动效 WebM 演示 |
-| AI 生图 | PNG / JPEG（1K / 1.5K / 2K，可透明） | 同源下载，可直接设为短片首帧 |
-| AI 短片 | MP4（4–15 秒，480P / 768P） | 同源下载，文件名可自定义 |
+| AI 生图 | PNG / JPEG（image_size=auto） | 同源下载，可直接设为短片首帧 |
+| AI 短片 | MP4（2–15 秒，480P / 768P） | 同源下载，文件名可自定义 |
 
-> 动态单枚下载会保留一张静态帧，整套动效请用结果区上方的「下载动态演示」。WebM 是浏览器端演示格式，不是微信上架格式；正式版可以替换为 GIF / 视频编码服务。AI 短片走 TokenHub，需要本机 `server.py` 和 `.env`。
+> 动态单枚下载会保留一张静态帧，整套动效请用结果区上方的「下载动态演示」。WebM 是浏览器端演示格式，不是微信上架格式；正式版可以替换为 GIF / 视频编码服务。AI 短片走 fal，需要本机 `server.py` 和 `.env`。
 
 ## 目录
 
 ```
 1moji-site/
 ├── index.html                  # 作品集 / 首页：视频 + 作品 + 功能流程
+├── auth.html                   # 登录、用户名 / 邮箱注册与游客入口
+├── admin.html                  # 管理后台：数据概览、用户、角色、状态与日志
+├── chat.html                   # Seeduplex 语音灵感室
 ├── studio.html                 # 表情包生成独立页（一页六步）
 ├── toolbox.html                # 工具箱独立页（6 项上架规格速查）
 ├── compress.html               # 单项压缩页（从规格卡进入）
-├── creations.html              # 我的创作：生成保存 + 浏览历史
-├── server.py                   # 本地静态服务 + TokenHub 视频代理（API Key 只在这一侧）
-├── .env.example                # 视频生成配置模板（复制成 .env 后填 Key）
+├── creations.html              # 我的创作：IP 封面 + 浏览历史
+├── creation.html               # 单个 IP 的完整一套表情
+├── server.py                   # 本地静态服务 + 账号 / 管理 API + AI 服务代理
+├── auth.py                     # SQLite 账号、角色、状态、会话与后台日志
+├── content.py                  # 公开作品、上下架、表情素材与上传图片存储
+├── admin.py                    # 本机管理员授权 / 取消授权 / 列表命令
+├── data/moji.db                # 运行时生成的账号与作品内容数据库（不提交、不公开）
+├── data/content_assets/        # 后台上传的封面 / 表情图片（经随机 API 地址公开）
+├── ip_description.py           # DeepSeek 随机设计签、避重、输出校验与原创约束
+├── voice_bridge.py             # Seeduplex WSS 桥接、SSE 事件与生成工具
+├── .env.example                # AI 配置模板（复制成 .env 后填 Key）
 ├── start.command               # macOS 本机预览
 ├── start-lan.command           # macOS 局域网预览
 ├── start-public.command        # Cloudflare 公网临时预览（关闭视频接口）
 ├── README.md
 ├── assets/
 │   ├── css/style.css
-│   ├── js/data.js              # 角色、表情、文案数据
+│   ├── css/auth.css            # 登录 / 注册页样式
+│   ├── css/account.css         # 全站顶栏账户状态样式
+│   ├── css/admin.css           # 管理后台桌面 / 手机样式
+│   ├── css/admin-content.css   # 公开作品、封面与表情编辑器样式
+│   ├── css/chat.css            # 语音灵感室样式
+│   ├── js/auth.js              # 登录注册校验、提交、游客跳转与协议弹窗
+│   ├── js/account.js           # 顶栏账户状态、管理员入口与退出登录
+│   ├── js/admin.js             # 后台概览、筛选分页、操作确认与日志渲染
+│   ├── js/admin-content.js     # 作品信息、封面、表情、排序与上下架交互
+│   ├── js/data.js              # 静态备用数据；新版服务运行时动态生成              # 角色、表情、文案数据
+│   ├── js/chat.js              # 麦克风、PCM 播放、SSE 与生成跳转
 │   ├── js/common.js            # 提示、存储、复制等公共交互
 │   ├── js/compress.js          # 单项压缩：裁切、格式转换、GIF 重编码
 │   ├── js/app.js               # 首页作品筛选 / 详情 / 三卡放映室
@@ -259,13 +442,20 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 │       ├── mamie/              # 马咩猪 8 段（TokenHub 生成）
 │       └── potato/             # 土豆地雷 8 段（TokenHub 生成）
 ├── docs/                       # 预览截图
-└── tools/prepare_assets.py     # 从原始素材生成贴纸与封面
+└── tools/
+    ├── prepare_assets.py       # 从原始素材生成贴纸与封面
+    ├── test_auth.py            # 账号、密码、会话与 HTTP 接口离线测试
+    ├── test_admin.py           # 后台权限、迁移、并发保护与 CLI 测试
+    ├── test_content.py         # 作品内容、素材上传、公开数据与保护规则测试
+    ├── test_auth_browser.mjs   # Chrome 账号 + 后台完整操作与响应式回归
+    ├── test_ip_description.py  # 随机描述与固定排除项离线测试
+    └── test_studio_random_description.js # 前端状态、参数与长度回归测试
 ```
 
 ## 重要说明
 
 - **IP 形象使用 AI 生图**：第 4 步会按你的类型 / 描述、主题、风格和性格，调用 TokenHub 生成 3 个原创方案；确定时再用参考图去背成透明 PNG。整套表情仍在浏览器 Canvas 上排版。公网只读站不转发 API Key，会回退到本地原型演示。
-- **AI 生图和 AI 短片都是可选项**：不配置 `.env` 也能正常生成、压缩和下载表情包，只是这两个面板会提示未配置。
+- **随机描述、AI 生图和 AI 短片都是可选项**：不配置 `.env` 也能正常生成、压缩和下载本地演示内容，对应 AI 功能会提示未配置。
 - **独立页面导航**：表情包生成、工具箱、作品集三个侧边栏入口都进入各自的 HTML 页面，不使用抽屉。工具箱负责 6 项上架规格速查和单项压缩，不参与生成流程；生成页内部从主题到整套表情的所有操作都在 `studio.html` 内完成。
 - **素材版权**：小毛蛋、马咩猪、土豆地雷三套原创 IP 及全部贴纸来自项目原始素材，版权归创作者所有；本站点仅作作品展示与创作工具演示，请勿商用。
 - **字体**：站酷快乐体（ZCOOL KuaiLe），SIL Open Font License 1.1，许可见 `assets/fonts/OFL.txt`。

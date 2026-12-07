@@ -7,6 +7,21 @@
     history: "moji.history.v1",
     saved: "moji.saved.v1",
   };
+  const AUTH_USER_KEY = "moji.auth.user.v1";
+
+  function currentUserScope() {
+    try {
+      const user = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || "null");
+      if (user && user.id != null) return `user-${String(user.id)}`;
+    } catch (error) {
+      // Fall through to the guest namespace.
+    }
+    return "guest";
+  }
+
+  function scopedKey(key) {
+    return `${key}.${currentUserScope()}`;
+  }
 
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -20,7 +35,11 @@
 
   function read(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const scoped = scopedKey(key);
+      let raw = localStorage.getItem(scoped);
+      // Legacy guest data used the unscoped key. Never expose it to a logged-in
+      // account, so a newly registered user always starts with an empty library.
+      if (!raw && currentUserScope() === "guest") raw = localStorage.getItem(key);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : fallback;
@@ -31,7 +50,7 @@
 
   function write(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem(scopedKey(key), JSON.stringify(value));
       return true;
     } catch (error) {
       return false;
@@ -65,8 +84,21 @@
     return { ok, count: trimmed.length };
   }
 
+  function upsertCreation(record) {
+    const entries = getSaved();
+    const index = entries.findIndex((entry) => entry.id === record.id);
+    if (index >= 0) entries.splice(index, 1, record);
+    else entries.unshift(record);
+    const trimmed = entries.slice(0, 24);
+    return { ok: write(STORAGE.saved, trimmed), count: trimmed.length };
+  }
+
   function removeSaved(id) {
     write(STORAGE.saved, getSaved().filter((entry) => entry.id !== id));
+  }
+
+  function removeCreationGroup(id) {
+    write(STORAGE.saved, getSaved().filter((entry) => entry.id !== id && entry.ipId !== id));
   }
 
   function clearSaved() {
@@ -185,6 +217,7 @@
     if (!record || !record.id || !(record.blob instanceof Blob) || !record.blob.size) {
       throw new Error("没有可保存的原始短片");
     }
+    record.userScope = currentUserScope();
     const db = await openVideoDb();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(VIDEO_STORE, "readwrite");
@@ -205,7 +238,10 @@
       request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => reject(request.error || new Error("短片读取失败"));
     });
-    return records.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    const scope = currentUserScope();
+    return records
+      .filter((record) => (record.userScope || "guest") === scope)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
   }
 
   async function removeVideoCreation(id) {
@@ -220,10 +256,13 @@
   }
 
   async function clearVideoCreations() {
+    const ids = (await getVideoCreations()).map((record) => record.id);
+    if (!ids.length) return;
     const db = await openVideoDb();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(VIDEO_STORE, "readwrite");
-      tx.objectStore(VIDEO_STORE).clear();
+      const store = tx.objectStore(VIDEO_STORE);
+      ids.forEach((id) => store.delete(id));
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error || new Error("短片清空失败"));
     });
@@ -274,7 +313,9 @@
     clearHistory,
     getSaved,
     saveCreation,
+    upsertCreation,
     removeSaved,
+    removeCreationGroup,
     clearSaved,
     saveVideoCreation,
     getVideoCreations,
@@ -288,6 +329,7 @@
     toast,
     copyText,
     initCommon,
+    currentUserScope,
   };
 
   if (document.readyState === "loading") {

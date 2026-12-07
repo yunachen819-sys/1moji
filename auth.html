@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 / 注册 · 1moji</title>
+  <meta name="description" content="登录或注册 1moji，支持用户名和邮箱两种方式，也可以以游客身份直接体验表情包创作。">
+  <meta name="theme-color" content="#f4eedf">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261206-5">
+  <link rel="stylesheet" href="assets/css/auth.css?v=20261206-1">
+</head>
+<body data-page="auth">
+  <a class="skip-link" href="#authCard">跳到登录注册表单</a>
+
+  <header class="auth-topbar">
+    <a class="brand" href="index.html" aria-label="1moji 首页">
+      <span class="brand-mark" aria-hidden="true">1</span>
+      <span class="brand-word">moji<em>表情包制造所</em></span>
+    </a>
+    <a class="auth-back" href="index.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
+      返回首页
+    </a>
+  </header>
+
+  <main class="auth-layout" id="authMain">
+    <section class="auth-intro" aria-labelledby="authIntroTitle">
+      <p class="auth-eyebrow"><span aria-hidden="true">✷</span> YOUR LITTLE HAPPY CORNER</p>
+      <h1 id="authIntroTitle">欢迎来到，<br><span>快乐制造所。</span></h1>
+      <p class="auth-lede">收藏灵感，捏一个专属 IP，再把那些说不出口的小情绪，做成圆滚滚的表情。</p>
+
+      <div class="auth-sticker-scene" aria-label="小毛蛋、马咩猪和土豆地雷欢迎你的到来">
+        <div class="auth-sticker-card auth-sticker-card--left" aria-hidden="true">
+          <span class="auth-card-no">NO. 02</span>
+          <img src="assets/img/stickers/mamie/boba.png" alt="">
+          <b>马咩猪</b><small>今天也要甜甜的</small>
+        </div>
+        <div class="auth-sticker-card auth-sticker-card--center" aria-hidden="true">
+          <span class="tape"></span>
+          <span class="auth-card-no">NO. 01</span>
+          <img src="assets/img/stickers/maodan/happy.png" alt="">
+          <b>小毛蛋</b><small>很高兴见到你！</small>
+        </div>
+        <div class="auth-sticker-card auth-sticker-card--right" aria-hidden="true">
+          <span class="auth-card-no">NO. 03</span>
+          <img src="assets/img/stickers/potato/blush.png" alt="">
+          <b>土豆地雷</b><small>等你来玩呀</small>
+        </div>
+        <span class="auth-doodle auth-doodle--one" aria-hidden="true">✦</span>
+        <span class="auth-doodle auth-doodle--two" aria-hidden="true">✷</span>
+        <p class="auth-hand-note" aria-hidden="true">三个小家伙<br>都在等你 ↗</p>
+      </div>
+
+      <ul class="auth-features" aria-label="账号体验说明">
+        <li><span aria-hidden="true">✓</span> 不注册，也能随便逛</li>
+        <li><span aria-hidden="true">✓</span> 密码加盐哈希保存</li>
+        <li><span aria-hidden="true">✓</span> 创作仍留在当前浏览器</li>
+      </ul>
+    </section>
+
+    <section class="auth-card" id="authCard" aria-label="登录或注册账号">
+      <span class="auth-form-tape" aria-hidden="true"></span>
+      <div class="auth-main-tabs" role="tablist" aria-label="登录或注册">
+        <button class="auth-main-tab is-active" id="loginTab" type="button" role="tab" aria-selected="true" aria-controls="loginPanel" data-main-mode="login">登录</button>
+        <button class="auth-main-tab" id="registerTab" type="button" role="tab" aria-selected="false" aria-controls="registerPanel" data-main-mode="register" tabindex="-1">注册</button>
+      </div>
+
+      <div class="auth-service" id="authService" role="status" hidden>
+        <span aria-hidden="true">!</span><p id="authServiceText"></p>
+      </div>
+
+      <section class="auth-panel" id="loginPanel" role="tabpanel" aria-labelledby="loginTab">
+        <header class="auth-panel-head">
+          <p class="section-kicker">WELCOME BACK · 欢迎回来</p>
+          <h2>接着做点好玩的。</h2>
+          <p>用用户名或邮箱登录，继续你的表情创作。</p>
+        </header>
+
+        <form id="loginForm" novalidate>
+          <div class="auth-field">
+            <label for="loginIdentifier">用户名 / 邮箱</label>
+            <div class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-4 3-6 7-6s6.4 2 7 6"/></svg>
+              <input id="loginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="输入用户名或邮箱" aria-describedby="loginIdentifierError" required>
+            </div>
+            <span class="auth-field-error" aria-live="polite" aria-atomic="true" id="loginIdentifierError"></span>
+          </div>
+
+          <div class="auth-field">
+            <label for="loginPassword">密码</label>
+            <div class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>
+              <input id="loginPassword" name="password" type="password" maxlength="64" autocomplete="current-password" placeholder="输入密码" aria-describedby="loginPasswordError" required>
+              <button class="auth-password-toggle" type="button" data-password-toggle="loginPassword" aria-label="显示密码" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                <span>显示</span>
+              </button>
+            </div>
+            <span class="auth-field-error" aria-live="polite" aria-atomic="true" id="loginPasswordError"></span>
+          </div>
+
+          <div class="auth-form-options">
+            <label class="auth-check" for="rememberLogin"><input id="rememberLogin" type="checkbox" checked><span>30 天内保持登录</span></label>
+            <span class="auth-option-note">仅限信任的设备</span>
+          </div>
+
+          <div class="auth-status" id="loginStatus" role="alert" hidden></div>
+          <button class="btn btn--ink auth-submit" id="loginSubmit" type="submit">
+            <span data-submit-label>登录，继续创作</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+      </section>
+
+      <section class="auth-panel" id="registerPanel" role="tabpanel" aria-labelledby="registerTab" hidden>
+        <header class="auth-panel-head">
+          <p class="section-kicker">JOIN THE FUN · 创建账号</p>
+          <h2>给自己留个位置。</h2>
+          <p>选一种喜欢的方式，注册完成后会自动登录。</p>
+        </header>
+
+        <div class="auth-register-methods" role="group" aria-label="选择注册方式">
+          <button class="is-active" id="usernameMethod" type="button" aria-pressed="true" data-register-mode="username">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-4 3-6 7-6s6.4 2 7 6"/></svg>
+            用户名注册
+          </button>
+          <button id="emailMethod" type="button" aria-pressed="false" data-register-mode="email">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+            邮箱注册
+          </button>
+        </div>
+
+        <form id="registerForm" novalidate>
+          <div class="auth-field" id="registerUsernameField">
+            <label for="registerUsername">用户名</label>
+            <div class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-4 3-6 7-6s6.4 2 7 6"/></svg>
+              <input id="registerUsername" name="username" type="text" minlength="2" maxlength="20" autocomplete="username" placeholder="2–20 位，起一个喜欢的名字" aria-describedby="registerUsernameHint registerUsernameError" required>
+            </div>
+            <span class="auth-field-hint" id="registerUsernameHint">支持中文、字母、数字、下划线和短横线</span>
+            <span class="auth-field-error" aria-live="polite" aria-atomic="true" id="registerUsernameError"></span>
+          </div>
+
+          <div class="auth-field" id="registerEmailField" hidden>
+            <label for="registerEmail">邮箱</label>
+            <div class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+              <input id="registerEmail" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="name@example.com" aria-describedby="registerEmailHint registerEmailError">
+            </div>
+            <span class="auth-field-hint" id="registerEmailHint">可用于之后登录；本地版本不会发送验证码</span>
+            <span class="auth-field-error" aria-live="polite" aria-atomic="true" id="registerEmailError"></span>
+          </div>
+
+          <div class="auth-field">
+            <label for="registerPassword">设置密码</label>
+            <div class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>
+              <input id="registerPassword" name="password" type="password" minlength="8" maxlength="64" autocomplete="new-password" placeholder="8–64 位，包含字母和数字" aria-describedby="passwordHint registerPasswordError" required>
+              <button class="auth-password-toggle" type="button" data-password-toggle="registerPassword" aria-label="显示密码" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                <span>显示</span>
+              </button>
+            </div>
+            <div class="auth-password-strength" id="passwordStrength" hidden aria-live="polite">
+              <span class="auth-strength-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="passwordStrengthText">密码强度：弱</span>
+            </div>
+            <span class="auth-field-hint" id="passwordHint">不要使用其他网站的相同密码</span>
+            <span class="auth-field-error" aria-live="polite" aria-atomic="true" id="registerPasswordError"></span>
+          </div>
+
+          <div class="auth-field">
+            <label for="registerConfirmPassword">确认密码</label>
+            <div class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-7"/></svg>
+              <input id="registerConfirmPassword" name="confirmPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-describedby="registerConfirmPasswordError" required>
+              <button class="auth-password-toggle" type="button" data-password-toggle="registerConfirmPassword" aria-label="显示确认密码" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                <span>显示</span>
+              </button>
+            </div>
+            <span class="auth-field-error" aria-live="polite" aria-atomic="true" id="registerConfirmPasswordError"></span>
+          </div>
+
+          <div class="auth-terms">
+            <input id="acceptedTerms" type="checkbox" aria-describedby="acceptedTermsError">
+            <p><label for="acceptedTerms">我已阅读并同意</label><button type="button" data-open-dialog="termsDialog">《服务协议》</button>和<button type="button" data-open-dialog="privacyDialog">《隐私说明》</button></p>
+          </div>
+          <span class="auth-field-error auth-terms-error" aria-live="polite" aria-atomic="true" id="acceptedTermsError"></span>
+
+          <div class="auth-status" id="registerStatus" role="alert" hidden></div>
+          <button class="btn btn--ink auth-submit" id="registerSubmit" type="submit">
+            <span data-submit-label>注册并进入 1moji</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+      </section>
+
+      <div class="auth-guest">
+        <div class="auth-divider"><span>或者</span></div>
+        <button class="auth-guest-button" id="guestMode" type="button">
+          <span class="auth-guest-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          </span>
+          <span><b>先逛逛，不急着注册</b><small>以游客身份体验完整网站</small></span>
+          <svg class="auth-guest-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+        </button>
+        <p class="auth-guest-note">游客可浏览、生成和使用工具箱；作品保存在当前浏览器。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="auth-footer"><span>© 2026 1moji · Mornie &amp; Yuna</span><span>把今天，做成表情包。</span></footer>
+
+  <dialog class="auth-dialog" id="termsDialog" aria-labelledby="termsTitle">
+    <button class="auth-dialog-close" type="button" data-close-dialog aria-label="关闭服务协议">×</button>
+    <p class="section-kicker">TERMS OF USE</p>
+    <h2 id="termsTitle">1moji 服务协议</h2>
+    <div class="auth-dialog-body">
+      <h3>使用与创作</h3><p>你可以浏览作品、生成并下载内容。请遵守适用法律法规，不要利用网站侵害他人权益或生成违法、有害内容。</p>
+      <h3>原创素材</h3><p>站内小毛蛋、马咩猪、土豆地雷等原创角色与素材版权归创作者所有。未经许可以商业目的使用，不在本服务授权范围内。</p>
+      <h3>账号责任</h3><p>请妥善保管密码。用户名或邮箱注册后会自动登录；当前本地版本不提供找回密码和邮箱验证服务。</p>
+      <h3>本地服务</h3><p>本站当前作为本地创作工具运行。账号数据库和创作数据保存在你的设备上，清理数据前请先备份。</p>
+    </div>
+    <button class="btn btn--ink" type="button" data-close-dialog>我知道了</button>
+  </dialog>
+
+  <dialog class="auth-dialog" id="privacyDialog" aria-labelledby="privacyTitle">
+    <button class="auth-dialog-close" type="button" data-close-dialog aria-label="关闭隐私说明">×</button>
+    <p class="section-kicker">PRIVACY NOTES</p>
+    <h2 id="privacyTitle">1moji 隐私说明</h2>
+    <div class="auth-dialog-body">
+      <h3>账号信息</h3><p>用户名注册只保存用户名和密码哈希；邮箱注册还会保存邮箱地址。密码不会以明文写入数据库，浏览器也不会把密码存进 localStorage。</p>
+      <h3>登录状态</h3><p>登录使用 HttpOnly Cookie。选择“30 天内保持登录”时，会话最长保留 30 天；未选择时，Cookie 随浏览器会话结束，服务器会话最长保留 1 天。</p>
+      <h3>创作数据</h3><p>“我的创作”和浏览历史仍保存在当前浏览器的 localStorage / IndexedDB 中，不会因为注册账号自动同步到其他设备。</p>
+      <h3>第三方 AI 服务</h3><p>使用已配置的语音、AI 生图或 AI 短片功能时，相关提示词和素材会按对应功能发送至第三方模型服务处理。游客与账号登录采用相同的处理流程。</p>
+    </div>
+    <button class="btn btn--ink" type="button" data-close-dialog>我知道了</button>
+  </dialog>
+
+  <script src="assets/js/auth.js?v=20261206-2" defer></script>
+</body>
+</html>

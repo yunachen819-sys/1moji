@@ -32,14 +32,14 @@ echo ""
 
 # 端口已经有人在跑时，直接复用
 if lsof -nP -iTCP:${PORT} -sTCP:LISTEN >/dev/null 2>&1; then
-  if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/video/config"; then
+  if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/video/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/voice/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/ip-description/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/auth/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/admin/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/content/config"; then
     echo "1moji 已经在 ${PORT} 端口运行。"
     echo "直接把内网链接发给同一网络里的设备即可。"
     echo ""
     open "${LOCAL_URL}"
     exit 0
   fi
-  echo "端口 ${PORT} 被另一个静态服务器占用（不是 server.py），AI 短片用不了。"
+  echo "端口 ${PORT} 被另一个服务或旧版 1moji 占用，语音 / AI 接口可能不可用。"
   echo "请先关掉它，再重新运行 start-lan.command。"
   read -r "?按回车退出…"
   exit 1
