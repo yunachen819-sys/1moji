@@ -955,7 +955,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: String(prompt).slice(0, 470),
+        prompt: String(prompt).slice(0, 700),
         size: '1K',
         transparent,
         references,
