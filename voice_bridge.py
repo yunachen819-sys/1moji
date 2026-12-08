@@ -680,6 +680,7 @@ class VoiceSession:
         self._thread = None
         self._asr_text = ""
         self._pending_generation = None
+        self._generation_confirm_pending = False
         self._generation_completed = False
         self._audio_deadline = None
         self._recent_user_texts = []
@@ -937,6 +938,7 @@ class VoiceSession:
         return False
 
     def _generate_from_recent(self):
+        self._generation_confirm_pending = False
         # An explicit “开始生成” after the user paused must still use the
         # already collected brief instead of failing because of a partial turn.
         if self._pending_generation and self._pending_generation.get("params"):
@@ -958,6 +960,7 @@ class VoiceSession:
             return None
         pending = self._pending_generation
         self._pending_generation = None
+        self._generation_confirm_pending = False
         self._generation_completed = True
         self._ip_previewed = False
         self._design_dirty = False
@@ -1035,12 +1038,13 @@ class VoiceSession:
                     self._generate_from_recent()
                 else:
                     self._complete_pending_generation()
-            elif _is_confirmation(text) and self._assistant_asks_generation():
+            elif _is_confirmation(text) and self._generation_confirm_pending:
                 if not self._pending_generation.get("needsRefresh"):
                     self._complete_pending_generation()
             else:
                 # 修改、反问或取消都要求模型先重新整理，不能确认旧设定。
                 self._pending_generation["needsRefresh"] = True
+                self._generation_confirm_pending = False
                 self._generation_completed = False
             return
         if self._revision_pending:
@@ -1048,6 +1052,7 @@ class VoiceSession:
                 params = self._revision_params()
                 if params:
                     self._design_dirty = False
+                    self._generation_confirm_pending = False
                     self._pending_generation = {
                         "params": params,
                         "studioUrl": build_studio_url(params),
@@ -1185,6 +1190,7 @@ class VoiceSession:
                     continue
                 if not params["description"]:
                     raise ValueError("description 不能为空")
+                self._generation_confirm_pending = False
                 self._pending_generation = {
                     "params": params, "studioUrl": studio_url, "needsRefresh": False,
                 }
@@ -1261,6 +1267,8 @@ class VoiceSession:
             payload.update({"phase": "done", "text": _event_text(event, "text", "delta")})
             self._last_assistant_text = payload["text"] or self._last_assistant_text
             self._align_pending_with_confirmation()
+            if self._pending_generation and self._assistant_asks_generation():
+                self._generation_confirm_pending = True
             self._emit(payload)
         elif kind == "response.output_audio.started":
             self._emit(self._audio_event("voice.audio_start", event))

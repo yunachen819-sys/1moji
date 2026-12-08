@@ -285,6 +285,23 @@ class FunctionCallTests(unittest.TestCase):
         self.session.send_text("开始生成")
         self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.generate")
 
+    def test_confirmation_after_assistant_question_starts_generation(self):
+        arguments = json.dumps({
+            "description": "一只圆滚滚的小水獭", "styles": ["hand"], "personalities": ["soft"], "entity": "animal",
+        }, ensure_ascii=False)
+        self.session.handle_upstream_event({
+            "type": "response.function_call_arguments.done",
+            "items": [{"call_id": "confirm-auto", "name": "generate_ip", "arguments": arguments}],
+        })
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.confirmation")
+        self.session.handle_upstream_event({
+            "type": "response.output_text.done",
+            "text": "设定整理好了，现在生成 3 个候选 IP 形象吗？",
+        })
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.text")
+        self.session.send_text("可以")
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.generate")
+
     def test_assistant_generation_promise_does_not_auto_generate(self):
         arguments = json.dumps({
             "description": "圆滚滚的黑白蓝相间小企鹅，爱摆烂",
