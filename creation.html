@@ -9,8 +9,11 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261206-5">
+  <link rel="stylesheet" href="assets/fonts/lemi/lemi.css?v=20261208-1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261208-10">
   <link rel="stylesheet" href="assets/css/account.css?v=20261206-1">
+  <script src="assets/js/i18n-data.js?v=20261208-15" defer></script>
+  <script src="assets/js/i18n.js?v=20261208-10" defer></script>
 </head>
 <body data-page="creations">
   <a class="skip-link" href="#detailItems">跳到完整一套</a>
@@ -72,13 +75,19 @@
             <h1 id="detailTitle">这套表情</h1>
             <p id="detailMeta" class="detail-meta"></p>
             <p id="detailDescription" class="detail-description"></p>
+          </div>
+          <aside class="detail-side">
+            <button class="btn btn--ink detail-recreate-btn" id="recreateDetail" type="button">
+              二次创作
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+            </button>
             <div class="detail-actions">
-              <button class="btn btn--yellow" id="downloadDetail" type="button">下载封面</button>
+              <button class="btn btn--paper" id="downloadDetail" type="button">下载封面</button>
               <button class="btn btn--paper" id="downloadAll" type="button">下载整套</button>
               <button class="btn btn--paper" id="downloadOriginal" type="button" hidden>原版下载</button>
               <button class="btn btn--paper detail-delete" id="deleteDetail" type="button">删除这套</button>
             </div>
-          </div>
+          </aside>
         </section>
 
         <section class="detail-set" aria-labelledby="detailSetTitle">
@@ -98,9 +107,9 @@
     </main>
   </div>
   <script src="assets/js/data.js" defer></script>
-  <script src="assets/js/common.js?v=20261206-3" defer></script>
-  <script src="assets/js/creation.js?v=20261206-7" defer></script>
-  <script src="assets/js/account.js?v=20261206-2" defer></script>
+  <script src="assets/js/common.js?v=20261207-2" defer></script>
+  <script src="assets/js/creation.js?v=20261207-5" defer></script>
+  <script src="assets/js/account.js?v=20261207-1" defer></script>
   <script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

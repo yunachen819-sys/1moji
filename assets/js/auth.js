@@ -5,6 +5,11 @@
   const GUEST_KEY = "moji.auth.guest.v1";
   const NOTICE_KEY = "moji.auth.notice.v1";
   const AUTH_USER_KEY = "moji.auth.user.v1";
+  const GUEST_SESSION_KEY = "moji.auth.guest.session.v1";
+
+  function newGuestSession() {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+  }
   const USERNAME_RE = /^[\u4e00-\u9fffA-Za-z0-9_-]{2,20}$/;
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -441,6 +446,7 @@
     }
     storageSet(window.localStorage, GUEST_KEY, JSON.stringify({ guest: true, since: Date.now() }));
     storageRemove(window.localStorage, AUTH_USER_KEY);
+    storageSet(window.localStorage, GUEST_SESSION_KEY, newGuestSession());
     storageSet(window.sessionStorage, NOTICE_KEY, "已进入游客模式，随便逛逛吧！");
     window.location.assign(nextUrl);
   });

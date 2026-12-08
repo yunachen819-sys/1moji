@@ -9,9 +9,12 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261206-5">
-  <link rel="stylesheet" href="assets/css/chat.css?v=20261206-2">
+  <link rel="stylesheet" href="assets/fonts/lemi/lemi.css?v=20261208-1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261208-10">
+  <link rel="stylesheet" href="assets/css/chat.css?v=20261207-3">
   <link rel="stylesheet" href="assets/css/account.css?v=20261206-1">
+  <script src="assets/js/i18n-data.js?v=20261208-15" defer></script>
+  <script src="assets/js/i18n.js?v=20261208-10" defer></script>
 </head>
 <body data-page="chat">
   <a class="skip-link" href="#voiceConversation">跳到实时语音对话</a>
@@ -37,19 +40,13 @@
         <div class="topbar-right"><a class="studio-back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>回到首页</a></div>
       </header>
 
-      <section class="voice-workspace" id="voiceConversation" aria-labelledby="voiceTitle">
-        <header class="voice-heading">
-          <div><p class="section-kicker">LIVE, NOT TURN-BASED · 实时语音</p><h1 id="voiceTitle">不用说“轮到我了”，<span>直接开口。</span></h1></div>
-          <div class="voice-heading-actions"><div class="voice-model-pill"><span class="voice-live-dot" aria-hidden="true"></span><span>豆包 Seeduplex</span><small>全双工</small></div><button class="conversation-restart" id="restartVoice" type="button" title="重新连接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>重新连接</span></button></div>
-        </header>
-
+      <section class="voice-workspace" id="voiceConversation" aria-label="实时语音对话">
         <div class="voice-setup" id="voiceSetup" hidden role="status">
           <span class="voice-setup-icon" aria-hidden="true">✦</span><div><b id="voiceSetupTitle">还差一步，就能开口聊天</b><p id="voiceSetupText">需要在火山引擎开通 Seeduplex，并把 API Key 配到本机 .env。</p></div>
           <details class="voice-setup-details"><summary>查看配置步骤</summary><ol><li>在火山引擎「豆包语音」控制台开通端到端实时语音服务。</li><li>在「API Key 管理」创建 Key，填到项目 <code>.env</code> 的 <code>DOUBAO_API_KEY</code>。</li><li>重新双击 <code>start.command</code> 启动，再刷新本页。Key 不会发送到浏览器。</li></ol></details>
         </div>
 
         <section class="duplex-presence" aria-label="当前对话 IP">
-          <div class="companion-card-top"><span class="companion-label">你的实时灵感搭子</span><span class="companion-state" id="companionState"><i aria-hidden="true"></i><span>准备中</span></span></div>
           <div class="companion-stage" id="companionStage">
             <span class="companion-doodle companion-doodle--one" aria-hidden="true">✦</span><span class="companion-doodle companion-doodle--two" aria-hidden="true">✷</span>
             <span class="voice-ripple voice-ripple--one" aria-hidden="true"></span><span class="voice-ripple voice-ripple--two" aria-hidden="true"></span>
@@ -61,35 +58,7 @@
           <p class="custom-character-note"><span aria-hidden="true">＋</span> 后续可换成你自己生成的 IP 形象</p>
         </section>
 
-        <section class="live-output" id="liveOutput" hidden aria-labelledby="liveOutputTitle">
-          <header class="live-output-head">
-            <div><span class="live-output-kicker">IP PREVIEW · 先确认形象</span><h2 id="liveOutputTitle">正在生成 IP 主形象</h2></div>
-            <a class="live-output-link" id="liveStudioLink" href="studio.html">去完整生成页编辑</a>
-          </header>
-          <div class="live-output-profile" id="liveOutputProfile"></div>
-          <div class="live-output-body">
-            <figure class="live-main-card">
-              <div class="live-image-frame live-main-frame"><img id="liveMainImage" alt="按语音设定生成的 IP 主形象" hidden><span class="live-image-placeholder" id="liveMainPlaceholder">主形象</span></div>
-              <figcaption><b>IP 主形象</b><span>先确认它，再进入表情包生成</span></figcaption>
-            </figure>
-            <div class="live-ip-note">
-              <b>满意这个形象后，再进入表情包生成页</b>
-              <p>现在只生成 IP 主形象，不生成表情包。你可以直接用语音说“耳朵圆一点”“换成粉色”。满意后会对你说最后确认一次，确认后才跳转到表情包生成页面。</p>
-            </div>
-          </div>
-          <div class="live-output-foot">
-            <div class="live-output-progress" aria-hidden="true"><span id="liveProgressBar"></span></div>
-            <p id="liveOutputStatus" role="status">准备生成…</p>
-            <div class="live-output-actions">
-              <button id="liveModifyBtn" type="button">继续用语音修改</button>
-              <button id="liveRetryBtn" type="button">重新生成这一版</button>
-              <button id="liveConfirmBtn" type="button" disabled>确认这个 IP，去生成表情包</button>
-            </div>
-          </div>
-        </section>
-
         <section class="duplex-conversation" aria-label="实时对话字幕">
-          <div class="live-caption-head"><span><i aria-hidden="true"></i>LIVE CAPTION</span><small>它说一句，你说一句，不用等待</small></div>
           <div class="live-transcript" id="conversationMessages" role="log" aria-live="polite" aria-relevant="additions text">
             <article class="utterance utterance--assistant" id="welcomeMessage"><span class="utterance-speaker" id="welcomeName">小毛蛋</span><p id="welcomeText">嗨，我是小毛蛋。你想做一个什么样的 IP？可以说说它是小猫、饭团还是别的小家伙，喜欢什么颜色、风格和性格。说完了告诉我一声，我就带你去生成。</p></article>
           </div>
@@ -109,8 +78,42 @@
               <div class="voice-control-copy"><b id="voiceStatus">正在检查语音服务…</b><span id="voiceHint">第一次使用需要允许浏览器访问麦克风</span></div>
               <button class="commit-button" id="commitVoice" type="button" disabled>我说完了<span aria-hidden="true">↵</span></button>
             </div>
-            <p class="voice-privacy"><span aria-hidden="true">●</span> 语音和文字会发送至豆包 Seeduplex 处理 · API Key 仅保存在本机后端</p>
           </footer>
+        </section>
+
+        <section class="live-output" id="liveOutput" hidden aria-labelledby="liveOutputTitle">
+          <header class="live-output-head">
+            <div><span class="live-output-kicker">IP PREVIEW · 先确认形象</span><h2 id="liveOutputTitle">正在生成 3 个候选 IP</h2></div>
+            <a class="live-output-link" id="liveStudioLink" href="studio.html">去完整生成页编辑</a>
+          </header>
+          <div class="live-output-profile" id="liveOutputProfile"></div>
+          <div class="live-candidates" id="liveCandidates" hidden>
+            <div class="live-candidates-head"><b>选一个你最想要的 IP</b><span>直接说“第一个 / 第二个 / 第三个”，也可以点选</span></div>
+            <div class="live-candidate-grid" id="liveCandidateGrid"></div>
+          </div>
+          <div class="live-result" id="liveResult" hidden>
+            <div class="live-result-head"><b>3D 全息短片</b><span>已投放到全息舱 · 循环播放</span></div>
+            <video id="liveResultVideo" controls loop playsinline preload="metadata"></video>
+          </div>
+          <div class="live-output-body">
+            <figure class="live-main-card">
+              <div class="live-image-frame live-main-frame"><img id="liveMainImage" alt="按语音设定生成的 IP 主形象" hidden><span class="live-image-placeholder" id="liveMainPlaceholder">主形象</span></div>
+              <figcaption><b>当前选中的 IP</b><span>说“第一个 / 第二个 / 第三个”切换候选</span></figcaption>
+            </figure>
+            <div class="live-ip-note">
+              <b>从 3 个候选里选一个，再说说要不要微调</b>
+              <p>直接说“第二个”“中间这个”，选中后会立刻更新。想改就说“耳朵圆一点”“换成粉色”，全部重来就说“重新生成三个”。确认后会把最终 IP 做成有立体感的 3D 全息短片，并直接投到全息舱。</p>
+            </div>
+          </div>
+          <div class="live-output-foot">
+            <div class="live-output-progress" aria-hidden="true"><span id="liveProgressBar"></span></div>
+            <p id="liveOutputStatus" role="status">准备生成…</p>
+            <div class="live-output-actions">
+              <button id="liveModifyBtn" type="button">继续用语音修改</button>
+              <button id="liveRetryBtn" type="button">全部重新生成 3 个</button>
+              <button id="liveConfirmBtn" type="button" disabled>确认这个 IP，生成 3D 全息短片</button>
+            </div>
+          </div>
         </section>
       </section>
     </main>
@@ -123,6 +126,6 @@
   </section>
   <div class="voice-toast" id="voiceToast" hidden role="alert"></div>
   <noscript><p class="voice-noscript">语音对话需要开启 JavaScript。你仍然可以<a href="studio.html">直接生成表情包</a>。</p></noscript>
-  <script src="assets/js/data.js" defer></script><script src="assets/js/common.js" defer></script><script src="assets/js/chat.js?v=20261206-6" defer></script><script src="assets/js/account.js?v=20261206-2" defer></script><script src="assets/js/nav.js?v=20261130-2" defer></script>
+  <script src="assets/js/data.js" defer></script><script src="assets/js/common.js?v=20261207-2" defer></script><script src="assets/js/chat.js?v=20261208-17" defer></script><script src="assets/js/account.js?v=20261207-1" defer></script><script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>

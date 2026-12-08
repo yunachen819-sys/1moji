@@ -25,6 +25,7 @@
     empty: $('#detailEmpty'),
     count: $('#detailCount'),
     download: $('#downloadDetail'),
+    recreate: $('#recreateDetail'),
     downloadAll: $('#downloadAll'),
     original: $('#downloadOriginal'),
     remove: $('#deleteDetail'),
@@ -106,6 +107,26 @@
     return packList;
   }
 
+  function startRecreate(entry) {
+    if (!entry) return;
+    const handoff = {
+      id: entry.id,
+      characterId: entry.characterId || '',
+      characterName: entry.characterName || entry.title || '我的 IP',
+      ipImage: entry.ipImage || '',
+      ipOriginal: entry.ipOriginal || entry.ipImage || '',
+      tags: entry.tags || [],
+      tagline: entry.tagline || '',
+      createdAt: entry.createdAt || Date.now(),
+    };
+    try {
+      sessionStorage.setItem('moji.recreate.ip.v1', JSON.stringify(handoff));
+      window.location.href = 'studio.html?recreate=1';
+    } catch (error) {
+      M.toast('IP 形象读取失败，请重新打开这个 IP 再试');
+    }
+  }
+
   function renderPackGroups(entry) {
     allItems = [];
     packs.forEach((pack) => {
@@ -166,12 +187,13 @@
     els.title.textContent = entry.characterName || entry.title || '我的 IP';
     const total = packList.reduce((sum, pack) => sum + (Array.isArray(pack.items) ? pack.items.length : 0), 0);
     els.meta.textContent = `${packList.length ? `${packList.length} 套表情 · ${total} 枚` : 'IP 形象已保存'} · ${timeAgo(entry.createdAt)}`;
-    els.description.textContent = packList.length
+    els.description.textContent = entry.tagline || entry.custom || (packList.length
       ? '这些表情包都来自同一个 IP 形象，已经按套整理在这里。'
-      : '这个 IP 已经收进我的创作，之后用它生成的每一套表情都会自动归到这里。';
+      : '这个 IP 已经收进我的创作，之后用它生成的每一套表情都会自动归到这里。');
     els.download.textContent = '下载 IP 封面';
     els.original.hidden = true;
     els.remove.hidden = false;
+    if (els.recreate) els.recreate.hidden = false;
     renderPackGroups(entry);
     document.title = `${entry.characterName || '我的 IP'} · 全部表情 · 1moji`;
   }
@@ -189,6 +211,7 @@
     els.original.hidden = false;
     els.remove.hidden = false;
     els.downloadAll.hidden = true;
+    if (els.recreate) els.recreate.hidden = true;
     els.count.textContent = '完整原版';
     els.items.innerHTML = '';
     els.empty.hidden = true;
@@ -204,6 +227,7 @@
     els.downloadAll.hidden = true;
     els.original.hidden = true;
     els.remove.hidden = true;
+    if (els.recreate) els.recreate.hidden = true;
     els.empty.hidden = false;
     els.empty.querySelector('h3').textContent = '没有可展示的内容';
     els.empty.querySelector('p').textContent = '返回我的创作，看看其它保存的 IP 形象。';
@@ -225,6 +249,10 @@
       els.download.disabled = false;
       els.download.textContent = old;
     }
+  }
+
+  if (els.recreate) {
+    els.recreate.addEventListener('click', () => startRecreate(project));
   }
 
   els.download.addEventListener('click', () => {

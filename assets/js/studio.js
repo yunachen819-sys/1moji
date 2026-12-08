@@ -449,6 +449,7 @@
     ipCustomQuote: $('#ipCustomQuote'),
     ipTags: $('#ipTags'),
     ipPalette: $('#ipPalette'),
+    ipAutoSaveState: $('#ipAutoSaveState'),
     regenerateIpBtn: $('#regenerateIpBtn'),
     renameIpBtn: $('#renameIpBtn'),
     ipState: $('#ipState'),
@@ -1050,6 +1051,10 @@
     if (els.ipVariantList) els.ipVariantList.innerHTML = '';
     els.ipResult.hidden = true;
     els.packResult.hidden = true;
+    if (els.ipAutoSaveState) {
+      els.ipAutoSaveState.hidden = true;
+      els.ipAutoSaveState.textContent = '';
+    }
     if (els.packName) els.packName.value = '';
     resetVideoPanel();
     resetImagePanel();
@@ -1101,11 +1106,11 @@
     clearInterval(state.ipLoadingTimer);
     state.generatingIp = false;
     els.ipLoading.hidden = true;
+    const savedToLibrary = await saveIpProject(ip);
     renderIp();
     resetVideoPanel();
     resetImagePanel();
     syncUi();
-    const savedToLibrary = await saveIpProject(ip);
     toast(savedToLibrary
       ? `${ip.name} 已保存到我的创作`
       : `${ip.name} 诞生了，但浏览器存储已满，暂未保存`);
@@ -1229,6 +1234,13 @@
     updateSelectionSummary();
 
     try {
+      // 公网只读预览会明确关闭 AI；先检查入口，避免把禁用响应误报成模型故障。
+      const configResponse = await fetch(`${DESCRIPTION_API}/config`, { cache: 'no-store' });
+      const config = await configResponse.json().catch(() => ({}));
+      if (!configResponse.ok || !config.enabled) {
+        throw new Error('当前入口未开放随机描述。公网只读预览不能生成；请在这台电脑打开 http://127.0.0.1:8787/studio.html');
+      }
+
       const entity = entityById(state.entity);
       const res = await fetch(`${DESCRIPTION_API}/random`, {
         method: 'POST',
@@ -1246,7 +1258,10 @@
         throw new Error('当前 8787 端口仍是旧版服务，请重启 start.command 后再试');
       }
       if (!res.ok || !data.ok || typeof data.prompt !== 'string' || !data.prompt.trim()) {
-        throw new Error((data.error && data.error.message) || `随机描述服务返回异常（HTTP ${res.status}）`);
+        const fallback = res.status === 400
+          ? '随机描述请求被拒绝（HTTP 400）。请刷新页面，确认已选主题、风格和性格，并使用本机 8787 入口。'
+          : `随机描述服务返回异常（HTTP ${res.status}）`;
+        throw new Error((data.error && data.error.message) || fallback);
       }
       const prompt = data.prompt.trim();
       const replacesExistingIp = Boolean(state.ip || ipAiState.candidates.length);
@@ -1730,6 +1745,8 @@
       comboAutoQueue.length = 0;
       if (els.packName) els.packName.value = state.packName;
       if (els.packCaptions) els.packCaptions.value = '';
+      const savedResults = await Promise.all(ips.map((ip) => saveIpProject(ip)));
+      const savedCount = savedResults.filter(Boolean).length;
       els.ipAiCandidates.hidden = true;
       els.ipResult.hidden = false;
       if (els.aiIpName) els.aiIpName.value = ips[0].name;
@@ -1739,8 +1756,6 @@
       renderComboChips();
       syncComboState();
       syncUi();
-      const savedResults = await Promise.all(ips.map((ip) => saveIpProject(ip)));
-      const savedCount = savedResults.filter(Boolean).length;
       toast(savedCount === ips.length
         ? `已保留 ${ips.length} 个 IP 形象并存进我的创作，可点击缩略图切换主角`
         : `已保留 ${ips.length} 个形象，其中 ${savedCount} 个已存进我的创作`);
@@ -2749,13 +2764,6 @@
     ctx.drawImage(image, x, y, width, height);
     ctx.restore();
 
-    drawSparkle(ctx, 118, 132, 24, 0.18);
-    drawSparkle(ctx, 922, 174, 15, 0.14);
-    if (combo) {
-      drawActionTag(ctx, combo.action);
-      drawActionDecoration(ctx, combo.action, 0.9);
-    }
-
     if (caption) {
     const length = Math.max(4, Array.from(caption).length);
     const fontSize = Math.min(96, Math.max(36, Math.floor(720 / length)));
@@ -2799,14 +2807,6 @@
     ctx.fillText(caption, 0, 6);
     ctx.restore();
     }
-
-    ctx.save();
-    ctx.font = '400 22px "ZCOOL KuaiLe", "PingFang SC", sans-serif';
-    ctx.fillStyle = 'rgba(30, 27, 22, 0.36)';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText('1moji', 962, 994);
-    ctx.restore();
 
     return canvas;
   }
@@ -3070,34 +3070,12 @@
       ctx.scale(motion.scale, motion.scale);
       ctx.drawImage(baseCanvas, -size / 2, -size / 2, size, size);
       ctx.restore();
-      if (combo) {
-        ctx.save();
-        ctx.scale(unit, unit);
-        const pulse = 0.62 + Math.abs(Math.sin((elapsed / duration) * Math.PI * 2)) * 0.25;
-        drawActionDecoration(ctx, combo.action, pulse);
-        ctx.restore();
-      }
     }, duration, size);
   }
 
   function drawDynamicBackground(ctx, size) {
     ctx.fillStyle = '#fbf8ef';
     ctx.fillRect(0, 0, size, size);
-    ctx.save();
-    ctx.globalAlpha = 0.42;
-    ctx.strokeStyle = 'rgba(30, 27, 22, 0.12)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < size; i += 36) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, size);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(size, i);
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   async function recordPackReel(result) {
@@ -3319,16 +3297,29 @@
       const width = image.naturalWidth * scale;
       const height = image.naturalHeight * scale;
       ctx.drawImage(image, (960 - width) / 2, (960 - height) / 2, width, height);
-      return canvas.toDataURL('image/png');
+      return canvas.toDataURL('image/webp', 0.95);
     } catch (error) {
       return '';
     }
   }
 
+  function renderIpAutoSave(saved) {
+    if (!els.ipAutoSaveState) return;
+    els.ipAutoSaveState.hidden = false;
+    els.ipAutoSaveState.classList.toggle('is-error', !saved);
+    els.ipAutoSaveState.innerHTML = saved
+      ? '✓ 已自动保存到 <a href="creations.html">我的创作</a>，接下来生成的表情也会自动归到这里'
+      : '自动保存失败：创作空间可能已满，请先删除一些旧作品后重试';
+  }
+
   async function saveIpProject(ip = state.ip) {
     if (!ip) return false;
-    const ipImage = await savedIpThumb(ip);
-    const original = ip.aiImage || stickerById(ip.base, ip.poseId).src;
+    const fallback = ip.aiImage || stickerById(ip.base, ip.poseId).src;
+    const compressed = await Promise.race([
+      savedIpThumb(ip),
+      new Promise((resolve) => setTimeout(() => resolve(''), 2600)),
+    ]);
+    const ipImage = compressed || fallback;
     const record = {
       id: ip.id,
       kind: 'ip',
@@ -3337,13 +3328,15 @@
       caption: ip.name,
       title: ip.name,
       ipImage,
-      ipOriginal: original,
-      dataUrl: ipImage || original,
+      ipOriginal: ipImage,
+      dataUrl: ipImage,
       tags: ip.tags || [],
       tagline: ip.tagline || '',
       createdAt: ip.createdAt || Date.now(),
     };
-    return M.upsertCreation(record).ok;
+    const saved = M.upsertCreation(record).ok;
+    renderIpAutoSave(saved);
+    return saved;
   }
 
   async function savePack() {
@@ -3351,11 +3344,12 @@
     const result = state.result;
     result.saving = true;
     try {
+      const ipCover = (await saveIpProject(state.ip)) ? await savedIpThumb(state.ip) : '';
       const items = await Promise.all(result.items.map(async (item) => {
         const savedItem = {
           id: item.id,
           label: item.label,
-          dataUrl: item.thumb,
+          dataUrl: await imageUrlToPackDataUrl(item.thumb),
         };
         if (item.videoBlob && item.videoBlob.size < 800 * 1024) {
           try {
@@ -3376,8 +3370,8 @@
         caption: result.name,
         title: result.name,
         dataUrl: result.coverDataUrl,
-        ipImage: await savedIpThumb(state.ip),
-        ipOriginal: state.ip.aiImage || stickerById(state.ip.base, state.ip.poseId).src,
+        ipImage: ipCover,
+        ipOriginal: ipCover,
         items,
         mode: result.mode,
         outputSize: result.outputSize,
@@ -3500,8 +3494,8 @@
     const appearance = promptAppearanceText();
     const seconds = Number(duration) || Number(els.aiVideoDuration && els.aiVideoDuration.value) || 2;
     const captionRule = combo.caption
-      ? `文案：画面中必须出现且只出现“${combo.caption}”这段文案，逐字一致，不增字、不减字、不改写；文案配合“${combo.emotion}”表情和“${combo.action}”动作，放在清晰的气泡或标题中。`
-      : '文案：本组合没有文案，不要添加任何文字。';
+      ? `文案：画面中只允许出现“${combo.caption}”这一处文案，逐字一致，不增字、不减字、不改写；只放进一个对话气泡里，不要标题，不要第二个气泡。`
+      : '文案：本组合没有文案。禁止出现任何文字、字母、数字、标点、问号、省略号、对话框或标题。';
     return (
       `${ip.name}，${entity ? `一个${entity}表情包角色` : '一个表情包角色'}${styles ? `，${styles}风格` : ''}。` +
       `${appearance ? `外观细节：${appearance}。` : ''}` +
@@ -3510,9 +3504,10 @@
       `动作：角色必须清楚、完整地执行“${combo.action}”，不得替换成任何其他动作；从首帧姿态开始，在 ${seconds} 秒内完成这一个动作，首尾姿态接近，适合循环。` +
       captionRule +
       '镜头：固定平视中景，1:1 方形，角色居中，不推拉、不旋转。' +
-      '背景：沿用首帧，保持干净，不新增道具或场景。' +
+      '背景：沿用首帧，保持干净，不新增道具、装饰或场景。' +
+      '【画面边界】画面中只允许存在角色本体，以及有文案时唯一一个包含指定文案的对话气泡。除此之外不得出现任何额外图形、问号、感叹号、省略号、爱心、星星、音符、速度线、思考泡泡、情绪符号、第二个气泡、背景装饰、贴纸、标题、水印或 logo；不得自动补充拟声词或任何未被选择的文字。' +
       '风格：手账纸贴纸质感，2D 扁平插画，粗黑描边，柔和配色。' +
-      '严格保持脸型、五官、发型/配饰和配色，不变脸、不换装、不增加其他角色，不出现无关情节、额外文字、水印或 logo。'
+      '严格保持脸型、五官、发型/配饰和配色，不变脸、不换装、不增加其他角色，不出现无关情节。'
     );
   }
 
@@ -3526,26 +3521,6 @@
     const ctx = canvas.getContext('2d');
 
     ctx.fillStyle = '#fbf8ef';
-    ctx.fillRect(0, 0, size, size);
-    ctx.save();
-    ctx.strokeStyle = 'rgba(30, 27, 22, 0.055)';
-    ctx.lineWidth = 2;
-    for (let i = 128; i < size; i += 128) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, size);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(size, i);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    const glow = ctx.createRadialGradient(size / 2, size * 0.46, size * 0.08, size / 2, size * 0.46, size * 0.62);
-    glow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
-    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, size, size);
 
     const maxW = 700;
@@ -5018,8 +4993,87 @@
     });
   }
 
+  async function restoreRecreateIp(data) {
+    if (!data || !data.characterName) throw new Error('缺少 IP 信息');
+    const image = data.ipOriginal || data.ipImage || '';
+    const requestedBase = data.characterId && DATA.characters[data.characterId] ? data.characterId : '';
+    const useAiImage = !requestedBase || String(image).startsWith('data:image/') || String(image).startsWith('/api/image/');
+    const style = primaryStyle() || { name: '手绘', id: 'hand', en: 'HAND', palette: ['#f9e5a6', '#f5c6cf', '#c6dcf1'] };
+    let ip;
+    if (useAiImage) {
+      if (!image) throw new Error('没有可用的 IP 图片');
+      ip = {
+        base: 'ai',
+        poseId: 'pose-1',
+        name: data.characterName,
+        aiImage: image,
+        image,
+        visual: 'hand',
+        styleName: style.name,
+        styleId: style.id || '',
+        styleEn: style.en || 'HAND',
+        palette: style.palette || ['#f9e5a6', '#f5c6cf', '#c6dcf1'],
+        tags: Array.isArray(data.tags) ? data.tags.slice(0, 4) : [],
+        tagline: data.tagline || '从我的创作继续做一套新表情。',
+        custom: data.tagline || '',
+        badge: 'AI · 二次创作',
+        createdAt: Number(data.createdAt) || Date.now(),
+        id: data.id || `ip-recreate-${Date.now().toString(36)}`,
+      };
+      ip.aiCharacter = makeAiCharacter(ip, image, style);
+    } else {
+      const baseChar = charById(requestedBase);
+      ip = {
+        base: requestedBase,
+        poseId: baseChar.stickers[0] ? baseChar.stickers[0].id : 'pose-1',
+        name: data.characterName,
+        visual: 'hand',
+        styleName: style.name,
+        styleId: style.id || 'hand',
+        styleEn: style.en || 'HAND',
+        palette: baseChar.theme ? [baseChar.theme, '#f5c6cf', '#c6dcf1'] : (style.palette || []),
+        tags: Array.isArray(data.tags) ? data.tags.slice(0, 4) : [],
+        tagline: data.tagline || '从我的创作继续做一套新表情。',
+        custom: data.tagline || '',
+        badge: `${baseChar.no || 'ORIGINAL'} · 二次创作`,
+        createdAt: Number(data.createdAt) || Date.now(),
+        id: data.id || `ip-recreate-${Date.now().toString(36)}`,
+      };
+    }
+    state.ip = ip;
+    state.ipVariants = [ip];
+    state.mode = null;
+    state.result = null;
+    state.packName = `${ip.name}的日常`;
+    state.combos = [];
+    state.comboEmotion = '';
+    state.comboAction = '';
+    state.comboCaption = '';
+    if (els.packName) els.packName.value = state.packName;
+    if (els.packCaptions) els.packCaptions.value = '';
+    renderIp();
+    resetVideoPanel();
+    resetImagePanel();
+    renderComboChips();
+    syncComboState();
+    syncUi();
+    toast(`已带入「${ip.name}」，继续为它生成新表情`);
+    setTimeout(() => scrollToStep('mode'), 300);
+  }
+
   async function applyDeepLink() {
     const params = new URLSearchParams(window.location.search);
+
+    if (params.get('recreate') === '1') {
+      try {
+        const raw = sessionStorage.getItem('moji.recreate.ip.v1');
+        sessionStorage.removeItem('moji.recreate.ip.v1');
+        if (raw) await restoreRecreateIp(JSON.parse(raw));
+      } catch (error) {
+        toast(`二次创作载入失败：${error.message || '请重新打开这个 IP'}`);
+      }
+      return false;
+    }
 
     // 语音灵感室带入完整设定；autogenerate 只消费一次，避免刷新重复扣费。
     if (params.get('chat') === '1') {

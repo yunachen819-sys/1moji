@@ -8,19 +8,54 @@
     saved: "moji.saved.v1",
   };
   const AUTH_USER_KEY = "moji.auth.user.v1";
+  const GUEST_SESSION_KEY = "moji.auth.guest.session.v1";
+
+  function guestSessionId() {
+    try {
+      let id = localStorage.getItem(GUEST_SESSION_KEY);
+      if (!id) {
+        id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+        localStorage.setItem(GUEST_SESSION_KEY, id);
+      }
+      return id;
+    } catch (error) {
+      return "temporary";
+    }
+  }
 
   function currentUserScope() {
     try {
       const user = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || "null");
       if (user && user.id != null) return `user-${String(user.id)}`;
     } catch (error) {
-      // Fall through to the guest namespace.
+      // Fall through to the current guest session.
     }
-    return "guest";
+    // Every fresh guest entry gets a new session namespace. Reloading the page
+    // keeps that session, while entering guest mode again starts empty.
+    return `guest-${guestSessionId()}`;
   }
 
   function scopedKey(key) {
     return `${key}.${currentUserScope()}`;
+  }
+
+  function pruneStaleCreationStorage() {
+    try {
+      const activeSaved = scopedKey(STORAGE.saved);
+      const activeHistory = scopedKey(STORAGE.history);
+      // These unscoped keys belonged to the old guest space and are no longer
+      // visible. Keeping their large base64 images would fill the quota and
+      // block saving a fresh IP for the current guest/account.
+      localStorage.removeItem(STORAGE.saved);
+      localStorage.removeItem(STORAGE.history);
+      Object.keys(localStorage).forEach((key) => {
+        const isOldGuestSaved = key.startsWith(`${STORAGE.saved}.guest`) && key !== activeSaved;
+        const isOldGuestHistory = key.startsWith(`${STORAGE.history}.guest`) && key !== activeHistory;
+        if (isOldGuestSaved || isOldGuestHistory) localStorage.removeItem(key);
+      });
+    } catch (error) {
+      // Storage may be unavailable; the page can still render.
+    }
   }
 
   function escapeHtml(value) {
@@ -35,11 +70,7 @@
 
   function read(key, fallback) {
     try {
-      const scoped = scopedKey(key);
-      let raw = localStorage.getItem(scoped);
-      // Legacy guest data used the unscoped key. Never expose it to a logged-in
-      // account, so a newly registered user always starts with an empty library.
-      if (!raw && currentUserScope() === "guest") raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(scopedKey(key));
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : fallback;
@@ -104,6 +135,8 @@
   function clearSaved() {
     write(STORAGE.saved, []);
   }
+
+  pruneStaleCreationStorage();
 
   function timeAgo(timestamp) {
     const diff = Math.max(0, Date.now() - Number(timestamp || 0));
@@ -330,6 +363,7 @@
     copyText,
     initCommon,
     currentUserScope,
+    guestSessionId,
   };
 
   if (document.readyState === "loading") {

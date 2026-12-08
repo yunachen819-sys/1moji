@@ -199,10 +199,11 @@ class DescriptionGeneratorTests(unittest.TestCase):
         self.assertTrue(combined.startswith("原创角色，纯白背景。画面排除："))
         self.assertIn("现成表情包角色", combined)
         self.assertLessEqual(len(combined), 600)
-        frontend_max = ip_description.append_fixed_negative_prompt("长" * 481)
+        accepted_length = 600 - len(ip_description.FIXED_IMAGE_NEGATIVE_PROMPT) - 1
+        frontend_max = ip_description.append_fixed_negative_prompt("长" * accepted_length)
         self.assertLessEqual(len(frontend_max), 600)
         with self.assertRaises(ip_description.DescriptionError) as caught:
-            ip_description.append_fixed_negative_prompt("长" * 590)
+            ip_description.append_fixed_negative_prompt("长" * (accepted_length + 1))
         self.assertEqual(caught.exception.code, "ip_prompt_too_long")
 
 

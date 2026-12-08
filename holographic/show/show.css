@@ -1,0 +1,44 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #fbf8ef;
+  cursor: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.holo-frame {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #fbf8ef;
+}
+
+#holoVideo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center center;
+  background: #fbf8ef;
+  pointer-events: none;
+}
+
+#holoVideo::-webkit-media-controls,
+#holoVideo::-webkit-media-controls-enclosure,
+#holoVideo::-webkit-media-controls-panel {
+  display: none !important;
+  -webkit-appearance: none !important;
+}
+
+#holoVideo::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none !important;
+}

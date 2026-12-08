@@ -3,6 +3,7 @@
   'use strict';
 
   const DATA = window.MOJI;
+  const M = window.Moji;
   if (!DATA) return;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -12,7 +13,7 @@
   const INPUT_SAMPLE_RATE = 16000;
   const INPUT_FRAME_MS = 20;
   const INPUT_FRAME_BYTES = INPUT_SAMPLE_RATE * 2 * INPUT_FRAME_MS / 1000;
-  const INPUT_PUSH_MS = 100;
+  const INPUT_PUSH_MS = 40;
   const INPUT_PUSH_BYTES = INPUT_SAMPLE_RATE * 2 * INPUT_PUSH_MS / 1000;
   const SILENCE_FRAME = new Uint8Array(INPUT_PUSH_BYTES);
   const STORAGE_KEY = 'moji.voice.character';
@@ -81,6 +82,11 @@
     liveOutput: $('#liveOutput'),
     liveOutputTitle: $('#liveOutputTitle'),
     liveOutputProfile: $('#liveOutputProfile'),
+    liveCandidates: $('#liveCandidates'),
+    liveCandidateGrid: $('#liveCandidateGrid'),
+    liveResult: $('#liveResult'),
+    liveResultVideo: $('#liveResultVideo'),
+    workspace: $('#voiceConversation'),
     liveStudioLink: $('#liveStudioLink'),
     liveMainImage: $('#liveMainImage'),
     liveMainPlaceholder: $('#liveMainPlaceholder'),
@@ -125,6 +131,8 @@
   let audioErrorShown = false;
   let outputPlayer = null;
   let audioInterruptUntil = 0;
+  let lastInterruptAt = 0;
+  let lastBargeRms = 0;
   let currentResponseId = '';
   const blockedResponseIds = new Set();
   let currentUserMessage = null;
@@ -143,8 +151,13 @@
   let liveProfile = null;
   let liveStudioUrl = '';
   let liveMainUrl = '';
+  let liveCandidates = [];
+  let liveCandidateIndex = 0;
+  let livePublishing = false;
   let liveGenerationToken = 0;
   let liveBusy = false;
+  let pendingLiveParams = null;
+  let liveRequestKey = '';
 
   function char() {
     return DATA.characters[state.character] || DATA.characters.maodan;
@@ -175,9 +188,11 @@
     els.stage.classList.toggle('is-speaking', mode === 'speaking');
     els.stage.classList.toggle('is-connecting', mode === 'connecting');
     syncCompanionVideo(mode === 'speaking');
-    els.companionState.classList.toggle('is-live', Boolean(mode && mode !== 'error'));
-    const stateText = $('span', els.companionState);
-    if (stateText) stateText.textContent = title;
+    if (els.companionState) {
+      els.companionState.classList.toggle('is-live', Boolean(mode && mode !== 'error'));
+      const stateText = $('span', els.companionState);
+      if (stateText) stateText.textContent = title;
+    }
   }
 
   function showToast(message, duration = 4200) {
@@ -314,7 +329,7 @@
     els.micButton.classList.toggle('is-muted', state.micMuted);
     els.micButton.setAttribute('aria-label', !open ? '开始语音对话' : (state.micMuted ? '打开麦克风' : '关闭麦克风'));
     els.commit.disabled = !open || connecting;
-    els.restart.disabled = connecting || state.sendingText || !state.config || !state.config.enabled;
+    if (els.restart) els.restart.disabled = connecting || state.sendingText || !state.config || !state.config.enabled;
     els.sendText.disabled = state.sendingText || !els.textInput.value.trim() || Boolean(handoffUrl);
     els.sendTextLabel.textContent = state.sendingText ? '发送中' : '发送';
     els.textComposer.setAttribute('aria-busy', String(state.sendingText));
@@ -392,14 +407,14 @@
       stopAudioPump();
       return;
     }
-    const frame = nextInputFrame();
-    if (pendingAudioPosts > 8) {
+    if (pendingAudioPosts > 14) {
       if (!audioErrorShown) {
         audioErrorShown = true;
-        showToast('音频发送有延迟，请检查本机服务是否仍在运行。');
+        showToast('语音上传有些拥堵，正在自动追赶');
       }
       return;
     }
+    const frame = nextInputFrame();
     pendingAudioPosts += 1;
     const audio = bytesToBase64(frame);
     audioSendChain = audioSendChain
@@ -442,6 +457,37 @@
       await new Promise((resolve) => window.setTimeout(resolve, INPUT_FRAME_MS));
     }
     await audioSendChain;
+  }
+
+  function stopAssistantForBargeIn() {
+    if ((!outputPlayer || !outputPlayer.sources.size) && !currentAssistantMessage) return false;
+    const now = Date.now();
+    if (now - lastInterruptAt < 450) return false;
+    lastInterruptAt = now;
+    // Stop locally before the network round-trip so the voice cuts immediately.
+    audioInterruptUntil = now + 150;
+    currentAssistantMessage = null;
+    stopPlayback();
+    cancelResponse();
+    setStatus('正在听你说…', '已经停下来听你说', 'listening');
+    return true;
+  }
+
+  function detectBargeIn(rms) {
+    if (!state.recording || state.micMuted) return;
+    const speaking = Boolean(currentAssistantMessage) || Boolean(outputPlayer && outputPlayer.sources.size);
+    if (!speaking) {
+      lastBargeRms = 0;
+      return;
+    }
+    // Require a short, clear voice onset. Echo cancellation suppresses most
+    // speaker feedback; two frames keeps false triggers low without feeling slow.
+    if (rms >= 0.045) lastBargeRms += 1;
+    else lastBargeRms = Math.max(0, lastBargeRms - 1);
+    if (lastBargeRms >= 2) {
+      lastBargeRms = 0;
+      stopAssistantForBargeIn();
+    }
   }
 
   function microphoneErrorMessage(error) {
@@ -487,7 +533,7 @@
     let gain;
     try {
       source = context.createMediaStreamSource(stream);
-      node = context.createScriptProcessor(1024, 1, 1);
+      node = context.createScriptProcessor(512, 1, 1);
       gain = context.createGain();
       gain.gain.value = 0;
       node.onaudioprocess = (event) => {
@@ -497,6 +543,7 @@
         for (let i = 0; i < input.length; i += 1) sum += input[i] * input[i];
         const rms = Math.sqrt(sum / input.length);
         els.micVolume.style.width = `${Math.min(100, Math.round(rms * 330))}%`;
+        detectBargeIn(rms);
         appendInputAudio(downsampleToPcm16(input, context.sampleRate));
       };
       source.connect(node);
@@ -516,6 +563,7 @@
     recorderNode = node;
     recorderGain = gain;
     state.recording = true;
+    markConversationStarted();
     setControls();
     return true;
   }
@@ -593,6 +641,8 @@
       return;
     }
     state.sendingText = true;
+    markConversationStarted();
+    selectCandidateFromText(text);
     setControls();
     const message = addMessage('user', text, true);
     els.textInput.value = '';
@@ -610,13 +660,13 @@
       const sessionId = state.sessionId;
       if (outputPlayer || currentAssistantMessage) {
         cancelResponse();
-        audioInterruptUntil = Date.now() + 800;
+        audioInterruptUntil = Date.now() + 150;
         stopPlayback();
       }
       currentUserMessage = null;
       await postJSON('/text', { session_id: sessionId, text });
       updateMessage(message, text, false);
-      if (state.sessionId === sessionId && !handoffUrl && els.voiceStatus.textContent === '正在发送文字…') {
+      if (state.sessionId === sessionId && !handoffUrl && (els.voiceStatus.textContent === '正在发送文字…' || els.voiceStatus.textContent === 'Sending text…')) {
         setStatus('正在思考你的灵感…', '也可以通过麦克风继续补充', 'connecting');
       }
     } catch (error) {
@@ -646,7 +696,7 @@
       if (!AudioContextClass) throw new Error('当前浏览器无法播放语音');
       if (!this.context || this.context.state === 'closed') this.context = new AudioContextClass({ sampleRate: this.sampleRate });
       if (this.context.state === 'suspended') await this.context.resume();
-      this.nextPlayTime = Math.max(this.context.currentTime + 0.04, this.nextPlayTime || 0);
+      this.nextPlayTime = Math.max(this.context.currentTime + 0.015, this.nextPlayTime || 0);
     }
 
     async enqueue(bytes) {
@@ -663,7 +713,7 @@
       source.connect(this.context.destination);
       source.onended = () => this.sources.delete(source);
       this.sources.add(source);
-      const startAt = Math.max(this.nextPlayTime, this.context.currentTime + 0.01);
+      const startAt = Math.max(this.nextPlayTime, this.context.currentTime + 0.005);
       source.start(startAt);
       this.nextPlayTime = startAt + buffer.duration;
     }
@@ -728,11 +778,13 @@
     const text = String(event.text || '');
     const itemId = String(event.itemId || '');
     if (event.phase === 'started') {
+      markConversationStarted();
       const wasResponding = Boolean(outputPlayer || currentAssistantMessage);
       if (wasResponding) {
+        lastInterruptAt = Date.now();
         cancelResponse();
         // 只有真正打断时才屏蔽旧音频，正常回复不增加人为延迟。
-        audioInterruptUntil = Date.now() + 800;
+        audioInterruptUntil = Date.now() + 150;
         stopPlayback();
       } else {
         audioInterruptUntil = 0;
@@ -748,6 +800,9 @@
     if (event.phase !== 'failed') ensureUserMessage(itemId);
     if (event.phase === 'delta') updateMessage(currentUserMessage, text || '正在听…', true);
     if (event.phase === 'completed') {
+      if (selectCandidateFromText(text)) {
+        setStatus(`已选中候选 ${liveCandidateIndex + 1}`, '想微调就直接说，或者换一个候选', state.micMuted ? '' : 'listening');
+      }
       updateMessage(currentUserMessage, text || '这段话没有识别清楚', false);
       lastUserMessage = currentUserMessage;
       lastUserItemId = currentUserItemId;
@@ -779,6 +834,7 @@
       if (!currentAssistantMessage && text) currentAssistantMessage = addMessage('assistant', text);
       else if (currentAssistantMessage && text) updateMessage(currentAssistantMessage, text, false);
       else if (currentAssistantMessage) updateMessage(currentAssistantMessage, currentAssistantMessage.paragraph.textContent || '我在听。', false);
+      const completedText = text || (currentAssistantMessage && currentAssistantMessage.paragraph.textContent) || '';
       currentAssistantMessage = null;
     }
   }
@@ -838,6 +894,24 @@
     ].filter(Boolean).slice(0, 7);
   }
 
+  function subjectFromDescription(description) {
+    const text = String(description || '').trim();
+    const match = text.match(/(?:一只|一个|一条|一头|一颗|一棵|一朵|一位|做一只|做一条|做成一只)\s*([^，。；,]{1,18})/);
+    if (match) return match[1].trim();
+    const known = ['鲨鱼', '鲸鱼', '海豚', '章鱼', '水母', '螃蟹', '虾', '猫', '狗', '兔', '猪', '熊', '熊猫', '马', '牛', '羊', '狐狸', '老虎', '狮子', '豹', '恐龙', '企鹅', '青蛙', '鸟', '鱼', '仓鼠', '松鼠', '刺猬', '番茄', '土豆', '饭团', '蛋糕', '奶茶', '汉堡', '苹果', '香蕉', '草莓', '咖啡', '包子', '饺子', '花', '树', '植物', '人物', '男孩', '女孩', '少女', '男孩'];
+    return known.find((word) => text.includes(word)) || '';
+  }
+
+  function subjectLock(description) {
+    const subject = subjectFromDescription(description);
+    if (!subject) return '';
+    const human = /人物|男孩|女孩|少女|人类|人形|男人|女人/.test(subject);
+    if (human) {
+      return `【主体锁定】本图只能出现一个主体，必须是「${subject}」，保持人类角色的外形设定，不能换成动物或物品。画面里不能出现第二个人、第三个同类或不同类角色，不能是角色设定图、三视图、多视图、拼图、镜像、克隆、双胞胎或重复主体。`;
+    }
+    return `【主体锁定】本图只能出现一个主体，必须是「${subject}」，保留这个形象的全部外形特征。绝不能生成人类、人物、男孩、女孩、人形角色或人脸；不要因为提示里有“IP、角色、表情包”就画成人。画面里不能出现第二个、第三个同类或不同类角色，不能是角色设定图、三视图、多视图、拼图、镜像、克隆、双胞胎或重复主体。`;
+  }
+
   function livePromptBase(params) {
     const desc = String(params.description || '一个原创表情包角色').trim().slice(0, 180);
     const styles = [
@@ -846,7 +920,7 @@
     ].filter(Boolean).join('、') || '手绘';
     const personalities = (params.personalities || [])
       .map((id) => PERSONALITY_NAMES[id] || id).filter(Boolean).join('、') || '软萌';
-    return `角色本体必须严格保持：${desc}。${styles}风格，${personalities}性格。2D卡通贴纸，粗黑轮廓，平涂，纯白背景，单一完整角色，不要文字、logo、场景或额外角色。`;
+    return `角色本体必须严格保持：${desc}。${subjectLock(desc)}${styles}风格，${personalities}性格。2D卡通贴纸，粗黑轮廓，平涂，纯白背景，单一完整角色。角色必须是正面或四分之三全身像，脸和眼睛完整可见，不要背对镜头、不要只画局部。头部、躯干、四肢和尾巴必须自然连接，数量正确；有尾巴时尾巴从身体后方自然长出，粗细和长度符合该动物，不能断裂、分叉、穿模、变成细管或额外肢体。不要文字、logo、场景或额外角色。`;
   }
 
   async function loadLiveImageConfig(force = false) {
@@ -858,16 +932,16 @@
     return data;
   }
 
-  async function requestLiveImage(prompt, references = []) {
+  async function requestLiveImage(prompt, references = [], transparent = false, purpose = 'ip-character') {
     const response = await fetch(`${IMAGE_API}/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         prompt: String(prompt).slice(0, 470),
         size: '1K',
-        transparent: false,
+        transparent,
         references,
-        purpose: 'ip-character',
+        purpose,
       }),
     });
     const data = await response.json().catch(() => ({}));
@@ -909,6 +983,8 @@
   function resetLiveOutput() {
     liveGenerationToken += 1;
     liveBusy = false;
+    pendingLiveParams = null;
+    liveRequestKey = '';
     liveProfile = null;
     liveStudioUrl = '';
     liveMainUrl = '';
@@ -917,57 +993,168 @@
     els.liveMainImage.removeAttribute('src');
     els.liveMainPlaceholder.hidden = false;
     els.liveConfirmBtn.disabled = true;
+    liveCandidates = [];
+    liveCandidateIndex = 0;
+    if (els.liveOutput) els.liveOutput.classList.remove('has-candidates');
+    if (els.liveCandidates) els.liveCandidates.hidden = true;
+    if (els.liveCandidateGrid) els.liveCandidateGrid.replaceChildren();
+    if (els.liveResult) els.liveResult.hidden = true;
+    if (els.liveResultVideo) {
+      els.liveResultVideo.pause();
+      els.liveResultVideo.removeAttribute('src');
+      els.liveResultVideo.load();
+    }
     els.liveOutputProfile.textContent = '';
     setLiveProgress(0, '准备生成…');
   }
 
-  async function startLiveGeneration(params, studioUrl) {
+  function markConversationStarted() {
+    if (els.workspace) els.workspace.classList.add('is-conversation-started');
+  }
+
+  function candidatePrompt(base, index) {
+    const variants = [
+      '本图唯一角色：头身更圆润，正面站姿，轮廓干净，软萌亲切。',
+      '本图唯一角色：身形稍微修长，四分之三侧身，表情灵动俏皮。',
+      '本图唯一角色：突出标志性配饰和手势，微微仰头，角色完整。',
+    ];
+    return `${base}。${variants[index] || variants[0]}。整张图只画这一个角色，只出现一个头、一个身体，不要第二个角色。`;
+  }
+
+  function renderLiveCandidates() {
+    if (!els.liveCandidates || !els.liveCandidateGrid) return;
+    els.liveCandidates.hidden = liveCandidates.length === 0;
+    els.liveOutput.classList.toggle('has-candidates', liveCandidates.length > 0);
+    if (!liveCandidates.length) {
+      els.liveCandidateGrid.replaceChildren();
+      return;
+    }
+    const grid = document.createDocumentFragment();
+    liveCandidates.forEach((candidate, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `live-candidate${index === liveCandidateIndex ? ' is-selected' : ''}`;
+      card.dataset.index = String(index);
+      card.setAttribute('aria-pressed', String(index === liveCandidateIndex));
+      const image = document.createElement('img');
+      image.src = candidate.url;
+      image.alt = `候选 IP ${index + 1}`;
+      const caption = document.createElement('figcaption');
+      const name = document.createElement('b');
+      name.textContent = `候选 ${index + 1}`;
+      const stateText = document.createElement('span');
+      stateText.textContent = index === liveCandidateIndex ? '已选中' : '选这个';
+      caption.append(name, stateText);
+      card.append(image, caption);
+      card.addEventListener('click', () => selectLiveCandidate(index));
+      grid.appendChild(card);
+    });
+    els.liveCandidateGrid.replaceChildren(grid);
+  }
+
+  function selectLiveCandidate(index) {
+    if (livePublishing) return false;
+    const candidate = liveCandidates[index];
+    if (!candidate) return false;
+    liveCandidateIndex = index;
+    liveMainUrl = candidate.url;
+    els.liveMainImage.src = candidate.url;
+    els.liveMainImage.hidden = false;
+    els.liveMainPlaceholder.hidden = true;
+    els.liveConfirmBtn.disabled = false;
+    els.liveConfirmBtn.textContent = '确认这个 IP，生成 3D 全息短片';
+    els.liveOutputTitle.textContent = `已选中候选 ${index + 1}，不满意可以继续微调`;
+    setLiveProgress(100, '满意就说“确认这个”，我会把它做成 3D 全息短片并投到全息舱');
+    renderLiveCandidates();
+    return true;
+  }
+
+  function candidateIndexFromText(text) {
+    const value = String(text || '').replace(/\s+/g, '');
+    if (!liveCandidates.length) return -1;
+    if (/(第三|第3|三个|右边|最右)/.test(value)) return Math.min(2, liveCandidates.length - 1);
+    if (/(第二|第2|二个|中间)/.test(value)) return Math.min(1, liveCandidates.length - 1);
+    if (/(第一|第1|一个|左边|最左)/.test(value)) return 0;
+    if (/(这个|就它|选它|当前)/.test(value) && liveMainUrl) return liveCandidateIndex;
+    return -1;
+  }
+
+  function selectCandidateFromText(text) {
+    const index = candidateIndexFromText(text);
+    if (index < 0) return false;
+    return selectLiveCandidate(index);
+  }
+
+  async function startLiveGeneration(params, studioUrl, force = false) {
+    const requestKey = `${studioUrl || paramsToStudioUrl(params)}|${JSON.stringify(params || {})}`;
+    if (!force && liveRequestKey === requestKey && (liveBusy || liveMainUrl)) return;
+    liveRequestKey = requestKey;
     const token = ++liveGenerationToken;
     liveProfile = params;
     liveStudioUrl = studioUrl || paramsToStudioUrl(params);
     liveMainUrl = '';
     liveBusy = true;
     els.liveOutput.hidden = false;
-    els.liveOutputTitle.textContent = '正在生成 IP 主形象';
+    els.liveOutputTitle.textContent = '正在生成 3 个候选 IP';
     els.liveStudioLink.href = liveStudioEditUrl(liveStudioUrl);
     els.liveRetryBtn.disabled = true;
     els.liveConfirmBtn.disabled = true;
+    els.liveConfirmBtn.textContent = '确认这个 IP，生成 3D 全息短片';
     els.liveMainImage.hidden = true;
     els.liveMainImage.removeAttribute('src');
     els.liveMainPlaceholder.hidden = false;
-    els.liveMainPlaceholder.textContent = '主形象生成中';
+    els.liveMainPlaceholder.textContent = '3 个候选生成中';
     const mainFrame = els.liveMainImage.closest('.live-image-frame');
     mainFrame.classList.add('is-loading');
+    liveCandidates = [];
+    liveCandidateIndex = 0;
+    if (els.liveResult) els.liveResult.hidden = true;
+    renderLiveCandidates();
     renderLiveProfile(params);
-    setLiveProgress(12, '正在生成 IP 主形象，通常需要几十秒…');
+    setLiveProgress(15, '正在生成 3 个候选 IP，通常需要几十秒…');
     els.liveOutput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
     try {
       const config = await loadLiveImageConfig(true);
       if (!config.enabled) throw new Error('AI 生图服务未启用，请先检查 .env 中的生图 Key');
-      const main = await requestLiveImage(livePromptBase(params));
+      const base = livePromptBase(params);
+      const results = await Promise.allSettled([0, 1, 2].map((index) => requestLiveImage(candidatePrompt(base, index))));
       if (token !== liveGenerationToken) return;
-      liveMainUrl = main.url;
-      els.liveMainImage.src = main.url;
-      els.liveMainImage.hidden = false;
-      els.liveMainPlaceholder.hidden = true;
+      liveCandidates = await Promise.all(results
+        .filter((result) => result.status === 'fulfilled')
+        .map(async (result) => {
+          const candidate = result.value;
+          try {
+            const cleaned = await cleanWhiteBackground(candidate.url);
+            return { ...candidate, url: await isolateSingleSubject(cleaned) };
+          } catch (error) {
+            return candidate;
+          }
+        }));
+      if (!liveCandidates.length) {
+        throw new Error((results[0] && results[0].reason && results[0].reason.message) || '3 个候选都没有生成成功');
+      }
+      liveCandidateIndex = 0;
+      liveMainUrl = liveCandidates[0].url;
       mainFrame.classList.remove('is-loading');
+      selectLiveCandidate(0);
       if (state.sessionId && state.connection === 'open') {
         try {
           await postJSON('/ip_ready', { session_id: state.sessionId });
         } catch (error) {
-          showToast(`形象已生成，但语音确认状态同步失败：${error.message}`, 6000);
+          showToast(`候选已生成，但语音确认状态同步失败：${error.message}`, 6000);
         }
       }
-      els.liveOutputTitle.textContent = 'IP 主形象已经生成';
-      setLiveProgress(100, '满意就继续用语音说“这个可以”，我会再和你确认一次；不满意就继续说哪里想改');
-      els.liveConfirmBtn.disabled = false;
+      els.liveOutputTitle.textContent = liveCandidates.length === 3 ? '3 个候选 IP 已生成' : `生成了 ${liveCandidates.length} 个候选`;
+      setLiveProgress(100, '直接说“第一个 / 第二个 / 第三个”选择，也可以点上面的候选');
     } catch (error) {
       if (token !== liveGenerationToken) return;
       mainFrame.classList.remove('is-loading');
       els.liveMainPlaceholder.textContent = '生成失败';
       els.liveOutputTitle.textContent = '这次没有生成成功';
       setLiveProgress(0, error.message || '生图失败，请稍后重试');
+      els.liveCandidates.hidden = true;
+      els.liveOutput.classList.remove('has-candidates');
     } finally {
       if (token === liveGenerationToken) {
         liveBusy = false;
@@ -976,30 +1163,538 @@
     }
   }
 
-  function finalizeLiveDesign() {
-    if (!liveProfile || liveBusy) return;
-    if (!liveMainUrl) {
-      showToast('IP 主形象还没有生成完成，请稍后再确认。');
-      return;
+  function loadImageElement(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('IP 形象读取失败'));
+      image.src = src;
+    });
+  }
+
+  async function imageUrlToDataUrl(url) {
+    if (String(url).startsWith('data:image/')) return url;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('IP 形象读取失败');
+    const blob = await response.blob();
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('IP 形象读取失败'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function render3DCharacter(imageUrl) {
+    const reference = await imageUrlToDataUrl(imageUrl);
+    const prompt = '以参考图为唯一造型依据，重绘成高质量 3D 卡通角色：圆润立体的体积感，柔软哑光或毛绒材质，细腻高光和柔和中性光，轻微景深，像精致 3D 动画电影角色。严格保持参考图的姿势、头身比、脸型、五官、花纹、配色和完整造型；头部必须与身体自然连接，四肢、爪子和尾巴的数量、长度、方向、连接位置完全一致，不得添加、删除或重画任何身体部位。必须是正面或四分之三全身像，脸和眼睛完整可见，不能背对镜头、不能只画局部、不能裁切。尾巴如果存在，必须自然连接在身体后方，符合该动物的真实解剖，不能断裂、分叉、穿模、变成细管或额外尾巴。背景必须是纯白色 #FFFFFF，干净无渐变、无地面、无投影、无场景、无纹理。单一完整角色，全身居中，四周留出走动空间，不要文字、logo、道具或额外角色。';
+    const rendered = await requestLiveImage(prompt, [reference], false, 'ip-cutout');
+    return { ...rendered, url: await cleanWhiteBackground(rendered.url) };
+  }
+
+  async function isolateSingleSubject(imageUrl) {
+    const image = await loadImageElement(imageUrl);
+    const width = image.width;
+    const height = image.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const frame = ctx.getImageData(0, 0, width, height);
+    const pixels = frame.data;
+    const corners = [
+      [0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1],
+    ].map(([x, y]) => {
+      const index = (y * width + x) * 4;
+      return [pixels[index], pixels[index + 1], pixels[index + 2]];
+    });
+    const bg = [0, 1, 2].map((channel) => Math.round(corners.reduce((sum, color) => sum + color[channel], 0) / corners.length));
+    const labels = new Int32Array(width * height);
+    labels.fill(-1);
+    const queue = new Int32Array(width * height);
+    const components = [];
+    const background = new Uint8Array(width * height);
+    const nearBackground = (index) => {
+      const p = index * 4;
+      if (pixels[p + 3] <= 16) return true;
+      const diff = Math.max(
+        Math.abs(pixels[p] - bg[0]),
+        Math.abs(pixels[p + 1] - bg[1]),
+        Math.abs(pixels[p + 2] - bg[2])
+      );
+      return diff <= 28;
+    };
+    // Flood-fill from the borders so white/cream areas enclosed by the
+    // character outline are kept as part of the character instead of being
+    // punched out as background.
+    let bgHead = 0;
+    let bgTail = 0;
+    for (let x = 0; x < width; x += 1) {
+      [x, (height - 1) * width + x].forEach((index) => {
+        if (!background[index] && nearBackground(index)) {
+          background[index] = 1;
+          queue[bgTail++] = index;
+        }
+      });
     }
-    let target = liveStudioEditUrl(liveStudioUrl || paramsToStudioUrl(liveProfile));
+    for (let y = 0; y < height; y += 1) {
+      [y * width, y * width + width - 1].forEach((index) => {
+        if (!background[index] && nearBackground(index)) {
+          background[index] = 1;
+          queue[bgTail++] = index;
+        }
+      });
+    }
+    while (bgHead < bgTail) {
+      const index = queue[bgHead++];
+      const x = index % width;
+      const y = Math.floor(index / width);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const next = ny * width + nx;
+        if (!background[next] && nearBackground(next)) {
+          background[next] = 1;
+          queue[bgTail++] = next;
+        }
+      }
+    }
+    const isForeground = (index) => pixels[index * 4 + 3] > 24 && !background[index];
+    let componentId = 0;
+    for (let start = 0; start < width * height; start += 1) {
+      if (labels[start] !== -1 || !isForeground(start)) continue;
+      let head = 0;
+      let tail = 0;
+      queue[tail++] = start;
+      labels[start] = componentId;
+      let minX = width;
+      let maxX = 0;
+      let minY = height;
+      let maxY = 0;
+      let area = 0;
+      while (head < tail) {
+        const index = queue[head++];
+        const x = index % width;
+        const y = Math.floor(index / width);
+        area += 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (!dx && !dy) continue;
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const next = ny * width + nx;
+            if (labels[next] === -1 && isForeground(next)) {
+              labels[next] = componentId;
+              queue[tail++] = next;
+            }
+          }
+        }
+      }
+      components.push({ id: componentId, area, minX, maxX, minY, maxY });
+      componentId += 1;
+    }
+    if (!components.length) return imageUrl;
+    components.sort((a, b) => b.area - a.area);
+    const main = components[0];
+    const mainWidth = main.maxX - main.minX + 1;
+    const mainHeight = main.maxY - main.minY + 1;
+    if (main.area < width * height * 0.004 || mainWidth < width * 0.03 || mainHeight < height * 0.03) return imageUrl;
+    const included = new Set([main.id]);
+    // Keep small detached accessories inside the main character's bounds.
+    components.slice(1).forEach((component) => {
+      if (component.area < 16) return;
+      const cx = (component.minX + component.maxX) / 2;
+      const cy = (component.minY + component.maxY) / 2;
+      if (cx >= main.minX && cx <= main.maxX && cy >= main.minY && cy <= main.maxY) included.add(component.id);
+    });
+    let minX = main.minX;
+    let maxX = main.maxX;
+    let minY = main.minY;
+    let maxY = main.maxY;
+    included.forEach((id) => {
+      const component = components.find((item) => item.id === id);
+      if (!component) return;
+      minX = Math.min(minX, component.minX);
+      maxX = Math.max(maxX, component.maxX);
+      minY = Math.min(minY, component.minY);
+      maxY = Math.max(maxY, component.maxY);
+    });
+    const cleaned = ctx.createImageData(width, height);
+    const out = cleaned.data;
+    for (let index = 0; index < width * height; index += 1) {
+      const p = index * 4;
+      if (included.has(labels[index])) {
+        out[p] = pixels[p];
+        out[p + 1] = pixels[p + 1];
+        out[p + 2] = pixels[p + 2];
+        out[p + 3] = pixels[p + 3];
+      } else {
+        out[p] = 255;
+        out[p + 1] = 255;
+        out[p + 2] = 255;
+        out[p + 3] = 255;
+      }
+    }
+    const cut = document.createElement('canvas');
+    cut.width = width;
+    cut.height = height;
+    cut.getContext('2d').putImageData(cleaned, 0, 0);
+    const result = document.createElement('canvas');
+    const size = 1024;
+    result.width = size;
+    result.height = size;
+    const resultCtx = result.getContext('2d');
+    resultCtx.fillStyle = '#ffffff';
+    resultCtx.fillRect(0, 0, size, size);
+    const padding = Math.round(Math.max(maxX - minX, maxY - minY) * 0.1) + 24;
+    const sourceX = Math.max(0, minX - padding);
+    const sourceY = Math.max(0, minY - padding);
+    const sourceW = Math.min(width - sourceX, maxX - minX + 1 + padding * 2);
+    const sourceH = Math.min(height - sourceY, maxY - minY + 1 + padding * 2);
+    const scale = Math.min(860 / sourceW, 860 / sourceH);
+    const drawW = sourceW * scale;
+    const drawH = sourceH * scale;
+    resultCtx.drawImage(cut, sourceX, sourceY, sourceW, sourceH, (size - drawW) / 2, (size - drawH) / 2, drawW, drawH);
+    return result.toDataURL('image/png');
+  }
+
+  async function cleanWhiteBackground(imageUrl) {
+    const image = await loadImageElement(imageUrl);
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = frame.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      // Remove the checkerboard/off-white background while keeping the
+      // slightly warm body color and the dark outline of the character.
+      if (min > 202 && max - min < 16) {
+        pixels[i] = 255;
+        pixels[i + 1] = 255;
+        pixels[i + 2] = 255;
+        pixels[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(frame, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  async function buildHolographicFrame(imageUrl) {
+    const image = await loadImageElement(imageUrl);
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 900;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const scale = Math.min(600 / image.width, 620 / image.height);
+    const width = image.width * scale;
+    const height = image.height * scale;
+    ctx.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
+
+  const HOLO_ACTIONS = [
+    { id: 'walk-back-forth', label: '左右来回走动', prompt: '先向画面左侧走几步，再转身走回右侧，像在镜头前来回散步' },
+    { id: 'spin', label: '原地转一圈', prompt: '原地完整转一圈，转的时候手臂自然展开，最后回到正面' },
+    { id: 'happy-dance', label: '轻快跳舞', prompt: '做一段轻快的舞蹈，左右踏步、摆手、扭动身体，节奏明显' },
+    { id: 'wave-dance', label: '挥手舞', prompt: '一边左右摇摆一边连续挥手，像在开心地打招呼' },
+    { id: 'moonwalk', label: '滑步后退', prompt: '做滑步和后退步，再转身滑回原位，脚步有清楚的滑动感' },
+    { id: 'spin-heart', label: '转圈比心', prompt: '先转一圈，再停下来双手比心，最后保持笑脸' },
+    { id: 'swing-dance', label: '左右摇摆舞', prompt: '双手叉腰，左右摆胯摇摆，像在跳轻松的摇摆舞' },
+    { id: 'tap-dance', label: '踢踏舞步', prompt: '做轻快的踢踏舞步，左右脚交替点地，身体跟着节奏晃动' },
+    { id: 'jump-spin', label: '蹦跳转圈', prompt: '轻跳两下，再在空中转半圈落地，动作活泼' },
+    { id: 'side-slide', label: '侧步滑行', prompt: '向左侧步滑行，再向右侧步滑回，双臂随身体摆动' },
+    { id: 'one-foot-spin', label: '单脚旋转', prompt: '抬起一只脚，以另一只脚为轴转两圈，再稳稳落地' },
+    { id: 'stretch-twist', label: '伸展扭腰', prompt: '先向上伸展双手，再左右扭腰，做一组舒展动作' },
+    { id: 'clap-dance', label: '拍手舞', prompt: '一边踏步一边拍手，左右移动，笑容明显' },
+    { id: 'wave-arms', label: '波浪手', prompt: '双臂做波浪形起伏，身体跟着左右流动，像海浪一样' },
+    { id: 'street-dance', label: '街舞律动', prompt: '做一段简单的街舞律动，肩膀和膝盖跟着节拍上下起伏' },
+    { id: 'back-walk-turn', label: '倒退走转身', prompt: '向后退几步，突然转身 180 度，再向前走回镜头前' },
+    { id: 'circle-walk', label: '绕圈走', prompt: '在画面中绕一个小圈走动，身体始终面向镜头' },
+    { id: 'jump-clap', label: '跳跃击掌', prompt: '原地跳起并在空中击掌，落地后继续轻跳一次' },
+    { id: 'tail-spin', label: '甩尾转圈', prompt: '甩动尾巴或手臂，借着转身的惯性转一圈，动作灵动' },
+    { id: 'nod-step', label: '点头踏步', prompt: '跟着节奏点头，同时左右踏步，像在打拍子' },
+    { id: 'arm-swing-walk', label: '摆臂走路', prompt: '大幅度摆动手臂，从左走到右，再转身走回来' },
+    { id: 'spin-wave', label: '转圈挥手', prompt: '转一圈后面对镜头挥手，再轻轻跳一下' },
+    { id: 'shuffle', label: '小碎步', prompt: '快速小碎步左右移动，双手在身侧轻轻摆动' },
+    { id: 'jump-turn', label: '跳跃转身', prompt: '向前跳一步同时转身，落地后做一个可爱的定格姿势' },
+    { id: 'cross-step', label: '交叉步舞', prompt: '做交叉步舞蹈，左脚跨到右边、右脚跨到左边，反复几次' },
+    { id: 'kick-dance', label: '踢腿舞', prompt: '左右交替踢腿，配合手臂摆动，动作有节奏' },
+    { id: 'hip-sway', label: '摆胯舞', prompt: '双手举起，左右摆胯，做一段轻松的律动' },
+    { id: 'forward-back', label: '前后走动', prompt: '向镜头走近几步，再退回去，重复一次，像在镜头前踱步' },
+    { id: 'ballet-spin', label: '芭蕾旋转', prompt: '双手优雅展开，做两次芭蕾式旋转，再轻轻收势' },
+    { id: 'robot-dance', label: '机器人舞', prompt: '做一段可爱的机器人舞，手臂和头部一节一节地动' },
+    { id: 'tai-chi', label: '云手太极', prompt: '慢慢做云手和转身动作，动作柔和流畅，像在打太极' },
+    { id: 'disco', label: '复古迪斯科', prompt: '做复古迪斯科动作，一手向上、一手向下，边指边踏步' },
+    { id: 'celebration', label: '庆祝跳跃', prompt: '双手举起连续跳两下，做庆祝动作，落地后比出胜利手势' },
+    { id: 'shy-spin', label: '害羞转圈', prompt: '害羞地低头转半圈，再抬眼看镜头，轻轻摆手' },
+    { id: 'taunt-wave', label: '招手挑衅', prompt: '向镜头勾勾手指，再转身走两步，回头招手' },
+    { id: 'run-stop', label: '跑动急停', prompt: '向画面一侧小跑几步，突然急停，转身面对镜头' },
+    { id: 'slide-turn', label: '滑步转身', prompt: '做一个滑步，接一个干净利落的转身，再摆出造型' },
+    { id: 'heart-sway', label: '比心摇摆', prompt: '双手比心，左右摇摆身体，最后把心举到镜头前' },
+    { id: 'jump-360', label: '跳转 360 度', prompt: '原地起跳并完成 360 度转身，落地后保持微笑' },
+    { id: 'blow-kiss', label: '走动飞吻', prompt: '向镜头走两步，送出一个飞吻，再害羞地退回去' },
+    { id: 'twist-dance', label: '扭扭舞', prompt: '做经典的扭扭舞，膝盖和腰一起左右扭动，手臂跟着摆' },
+    { id: 'jump-rope', label: '无绳跳绳', prompt: '假装在跳绳，双脚连续轻跳，手腕做出摇绳动作' },
+    { id: 'air-guitar', label: '空气吉他', prompt: '做弹空气吉他的动作，身体跟着节奏摇摆，最后甩头收尾' },
+    { id: 'penguin-walk', label: '企鹅摇摆走', prompt: '像企鹅一样左右摇摆地走几步，再转一圈' },
+    { id: 'skip', label: '轻快蹦跳', prompt: '像小朋友一样轻快地蹦跳前进，再蹦跳回到原位' },
+    { id: 'hand-wave-walk', label: '边走边挥手', prompt: '从左走到右，一边走一边向镜头挥手，走到右边再转身' },
+    { id: 'freeze-dance', label: '定格舞', prompt: '跳几个动作后突然定格，再继续跳两拍，最后摆出结束姿势' },
+    { id: 'spin-jump-clap', label: '转圈跳拍手', prompt: '转一圈、跳一下、拍两次手，三个动作连贯完成' },
+    { id: 'salsa', label: '萨尔萨舞步', prompt: '做简单的萨尔萨舞步，前后踏步、摆胯，手臂自然摆动' },
+  ];
+
+  let selectedHoloAction = null;
+
+  function holoActionStorageKey() {
+    const scope = M && typeof M.currentUserScope === 'function' ? M.currentUserScope() : 'local';
+    return `moji.holo.action-history.${scope}.v1`;
+  }
+
+  function readUsedActions() {
     try {
-      const parsed = new URL(target, window.location.href);
-      parsed.searchParams.set('ipImage', liveMainUrl);
-      parsed.searchParams.set('ipConfirmed', '1');
-      target = `${parsed.pathname}${parsed.search}`;
-    } catch (_) { /* keep the prefilled studio URL */ }
-    els.liveOutputTitle.textContent = '形象已确认，正在去生成表情包';
-    setLiveProgress(100, '现在跳到表情包生成页面…');
-    window.setTimeout(() => {
-      closeConversation();
-      window.location.href = target;
-    }, 450);
+      const value = JSON.parse(localStorage.getItem(holoActionStorageKey()) || '[]');
+      return Array.isArray(value) ? value.filter((id) => HOLO_ACTIONS.some((action) => action.id === id)) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function randomIndex(length) {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const buffer = new Uint32Array(1);
+      window.crypto.getRandomValues(buffer);
+      return buffer[0] % length;
+    }
+    return Math.floor(Math.random() * length);
+  }
+
+  function pickHoloAction() {
+    const used = readUsedActions();
+    let pool = HOLO_ACTIONS.filter((action) => !used.includes(action.id));
+    if (!pool.length) {
+      const last = used[used.length - 1] || '';
+      pool = HOLO_ACTIONS.filter((action) => action.id !== last);
+      try { localStorage.setItem(holoActionStorageKey(), '[]'); } catch (error) { /* private mode */ }
+    }
+    selectedHoloAction = pool[randomIndex(pool.length)] || HOLO_ACTIONS[0];
+    return selectedHoloAction;
+  }
+
+  function markHoloActionUsed(action) {
+    if (!action) return;
+    const used = readUsedActions();
+    if (!used.includes(action.id)) used.push(action.id);
+    try { localStorage.setItem(holoActionStorageKey(), JSON.stringify(used.slice(-HOLO_ACTIONS.length))); } catch (error) { /* private mode */ }
+  }
+
+  function threeDVideoPrompt(profile, action) {
+    const character = String((profile && profile.description) || char().name || '原创 IP').slice(0, 120);
+    const motion = action || selectedHoloAction || HOLO_ACTIONS[0];
+    return [
+      `首帧角色是：${character}。`,
+      '把首帧中的角色做成高质量 3D 卡通动画短片：圆润立体的体积感，柔软哑光或毛绒材质，细腻高光和柔和中性光，轻微景深，像精致 3D 动画电影角色。',
+      '角色必须保持首帧的脸型、五官、配色、服装和完整解剖结构，不换角色、不变形。头部、四肢和尾巴的数量、长度和连接方式必须始终正确；尾巴不能断裂、分叉、穿模或变成额外肢体。',
+      `【本片唯一动作】${motion.prompt}。这是这一条视频唯一的主要动作，必须清楚、完整地做出来。`,
+      '绝对不要只站在原地呼吸、眨眼或轻微晃动，也不要重复上一段的固定动作；要有明显的位移、转身、跳跃或舞蹈节奏。',
+      '动作连续自然，最后回到接近首帧的姿势，适合循环播放。',
+      '镜头固定全景，留出左右走动空间，角色全身始终完整入镜，不推近、不裁切；动作中尽量保持正脸或侧脸可见，不要长时间背对镜头。',
+      '【背景要求】纯白色 #FFFFFF 无缝背景，绝对不要场景、地面、接触阴影、渐变、纹理、光斑、道具、文字、logo、水印、气泡、符号或第二个角色。',
+      '画面中只出现这一个角色，不要切成多格。',
+    ].join('');
+  }
+
+  async function fetchVideoTask(taskId) {
+    const response = await fetch(`/api/video/tasks/${encodeURIComponent(taskId)}`, { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      throw new Error((data.error && data.error.message) || `查询视频任务失败（HTTP ${response.status}）`);
+    }
+    return data.task || {};
+  }
+
+  async function waitForHolographicVideo(taskId, token) {
+    const startedAt = Date.now();
+    let failures = 0;
+    while (Date.now() - startedAt < 8 * 60 * 1000) {
+      await new Promise((resolve) => window.setTimeout(resolve, 3500));
+      if (token !== liveGenerationToken) throw new Error('已开始新的生成，这一条已取消');
+      let task;
+      try {
+        task = await fetchVideoTask(taskId);
+        failures = 0;
+      } catch (error) {
+        failures += 1;
+        if (failures >= 4) throw error;
+        continue;
+      }
+      const status = String(task.status || '').toLowerCase();
+      const elapsed = Math.round((Date.now() - startedAt) / 1000);
+      setLiveProgress(Math.min(84, 28 + elapsed), `3D 短片生成中 · ${elapsed} 秒，完成后会自动投放全息舱…`);
+      if (status === 'succeeded') return task;
+      if (status === 'failed' || status === 'cancelled') {
+        const raw = task.error;
+        const message = typeof raw === 'string' ? raw : (raw && (raw.message_zh || raw.message)) || '视频生成失败';
+        throw new Error(message);
+      }
+    }
+    throw new Error('等了 8 分钟还没出片，请稍后重试');
+  }
+
+  async function publishToChamber() {
+    if (!liveProfile || !liveMainUrl || livePublishing) return;
+    livePublishing = true;
+    const token = liveGenerationToken;
+    const holoAction = pickHoloAction();
+    els.liveConfirmBtn.disabled = true;
+    els.liveRetryBtn.disabled = true;
+    els.liveOutputTitle.textContent = 'IP 已确认，正在生成 3D 全息短片';
+    setLiveProgress(8, '正在把选中的 IP 重绘成 3D 角色…');
+    try {
+      const configResponse = await fetch('/api/video/config', { cache: 'no-store' });
+      const config = await configResponse.json().catch(() => ({}));
+      if (!configResponse.ok || !config.enabled) {
+        throw new Error((config.error && config.error.message) || '视频生成服务未启用，请检查 .env 中的视频 Key');
+      }
+      let frameSource = liveMainUrl;
+      try {
+        setLiveProgress(10, '正在把选中的 IP 重绘成 3D 角色，保留原本造型…');
+        const rendered = await render3DCharacter(liveMainUrl);
+        if (token !== liveGenerationToken) return;
+        frameSource = rendered.url;
+      } catch (error) {
+        showToast(`3D 角色重绘失败，改用原 IP 生成视频：${error.message}`, 6000);
+      }
+      const firstFrame = await buildHolographicFrame(frameSource);
+      if (token !== liveGenerationToken) return;
+      setLiveProgress(18, '正在提交视频任务…');
+      const submit = await fetch('/api/video/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: threeDVideoPrompt(liveProfile, holoAction),
+          firstFrame,
+          duration: 6,
+          resolution: '768P',
+          ratio: '16:9',
+        }),
+      });
+      const submitted = await submit.json().catch(() => ({}));
+      if (!submit.ok || !submitted.ok || !submitted.taskId) {
+        throw new Error((submitted.error && submitted.error.message) || `提交视频任务失败（HTTP ${submit.status}）`);
+      }
+      setLiveProgress(26, '任务已提交，正在排队生成 3D 短片…');
+      const task = await waitForHolographicVideo(submitted.taskId, token);
+      if (token !== liveGenerationToken) return;
+      setLiveProgress(88, '3D 短片生成完成，正在下载并发送到全息舱…');
+      const fileResponse = await fetch(`/api/video/tasks/${encodeURIComponent(submitted.taskId)}/file`);
+      if (!fileResponse.ok) throw new Error('视频下载失败');
+      const videoBlob = await fileResponse.blob();
+      if (!videoBlob.size) throw new Error('视频文件为空');
+      const titleBase = String((liveProfile && liveProfile.description) || char().name || '我的 IP').slice(0, 34);
+      const title = `${titleBase} · 3D 全息短片`;
+      const upload = await fetch(`/api/holographic/upload?title=${encodeURIComponent(title)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': videoBlob.type || 'video/mp4' },
+        body: videoBlob,
+      });
+      const uploaded = await upload.json().catch(() => ({}));
+      if (!upload.ok || !uploaded.ok || !uploaded.url) {
+        throw new Error((uploaded.error && uploaded.error.message) || '视频上传失败');
+      }
+      const selected = await fetch('/api/holographic/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: uploaded.url,
+          title,
+          source: 'chat',
+          key: `chat-3d:${submitted.taskId}`,
+        }),
+      });
+      const selectedData = await selected.json().catch(() => ({}));
+      if (!selected.ok || !selectedData.ok) {
+        throw new Error((selectedData.error && selectedData.error.message) || '发送到全息舱失败');
+      }
+      if (M && M.upsertCreation) {
+        try {
+          M.upsertCreation({
+            id: `voice-ip-${Date.now()}`,
+            kind: 'ip',
+            characterId: state.character,
+            characterName: titleBase,
+            title: titleBase,
+            caption: titleBase,
+            ipImage: liveMainUrl,
+            ipOriginal: liveMainUrl,
+            tagline: '来自语音对话的 3D 全息 IP',
+            createdAt: Date.now(),
+          });
+        } catch (error) { /* best effort */ }
+      }
+      markHoloActionUsed(holoAction);
+      els.liveOutputTitle.textContent = '3D 全息短片已投放到全息舱';
+      if (els.liveResult && els.liveResultVideo) {
+        els.liveResult.hidden = false;
+        els.liveResultVideo.src = uploaded.url;
+        els.liveResultVideo.load();
+        els.liveResultVideo.play().catch(() => {});
+        els.liveResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      setLiveProgress(100, '全息舱已换上新短片，正在循环播放。');
+      els.liveConfirmBtn.textContent = '已投放全息舱';
+      els.liveConfirmBtn.disabled = true;
+      showToast('3D 全息短片已投放到全息舱', 6000);
+    } catch (error) {
+      els.liveOutputTitle.textContent = '3D 全息短片没有生成成功';
+      setLiveProgress(0, error.message || '请稍后重试');
+      els.liveConfirmBtn.disabled = false;
+    } finally {
+      livePublishing = false;
+      els.liveRetryBtn.disabled = false;
+    }
+  }
+
+  function finalizeLiveDesign() {
+    return publishToChamber();
   }
 
   function handleGenerate(event) {
     const params = event.params || {};
+    pendingLiveParams = null;
     startLiveGeneration(params, event.studioUrl || paramsToStudioUrl(params));
+  }
+
+  function assistantPromisesGeneration(text) {
+    const value = String(text || '').trim();
+    if (!value || /[?？]|吗|要不要|是否|确认一下/.test(value)) return false;
+    return /(?:这就|马上|现在|立刻|立即|开始|正在).{0,10}(?:给你|为你|帮你)?.{0,10}(?:重新)?生成/.test(value)
+      || /生成专属.{0,20}(?:IP|形象|主形象)/i.test(value)
+      || /(?:重新|再)生成.{0,10}(?:IP|形象|主形象)/i.test(value);
+  }
+
+  function maybeGenerateFromAssistantPromise(text) {
+    if (!pendingLiveParams || liveBusy || liveMainUrl) return;
+    if (!assistantPromisesGeneration(text)) return;
+    const params = pendingLiveParams;
+    pendingLiveParams = null;
+    startLiveGeneration(params, paramsToStudioUrl(params));
   }
 
   function handleFinalize(event) {
@@ -1085,6 +1780,7 @@
     else if (event.type === 'voice.text') handleText(event);
     else if (event.type.startsWith('voice.audio')) handleAudio(event);
     else if (event.type === 'voice.confirmation') {
+      pendingLiveParams = event.params || null;
       setStatus('等你确认', '可以就说“可以生成”；想改哪里，直接告诉它', state.micMuted ? '' : 'listening');
     }
     else if (event.type === 'voice.revision_confirmation') {
@@ -1299,9 +1995,9 @@
         sendTextMessage(event);
       }
     });
-    els.restart.addEventListener('click', restartConversation);
+    if (els.restart) els.restart.addEventListener('click', restartConversation);
     els.liveRetryBtn.addEventListener('click', () => {
-      if (!liveBusy && liveProfile) startLiveGeneration(liveProfile, liveStudioUrl);
+      if (!liveBusy && liveProfile) startLiveGeneration(liveProfile, liveStudioUrl, true);
     });
     els.liveConfirmBtn.addEventListener('click', finalizeLiveDesign);
     els.liveModifyBtn.addEventListener('click', async () => {

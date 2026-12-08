@@ -346,3 +346,88 @@ body[data-page="chat"] {
 @media (prefers-reduced-motion: reduce) {
   .companion-stage *, .mic-button-ring, .voice-live-dot, .handoff-card, .handoff-progress span, .utterance { animation: none !important; }
 }
+
+/* conversation started: the IP presence contracts to the upper-left */
+.voice-workspace.is-conversation-started .duplex-presence {
+  position: sticky;
+  top: 6px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 6px 0 8px;
+  background: var(--paper);
+  border-bottom: 1px dashed var(--line-soft);
+  text-align: left;
+}
+.voice-workspace.is-conversation-started .companion-stage {
+  width: 70px;
+  min-height: 70px;
+  flex: none;
+  place-items: center;
+}
+.voice-workspace.is-conversation-started .companion-avatar-wrap {
+  width: 64px;
+  height: 64px;
+  border-width: 1.5px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: none;
+}
+.voice-workspace.is-conversation-started .companion-avatar-wrap::before { inset: 5px; }
+.voice-workspace.is-conversation-started .voice-ripple,
+.voice-workspace.is-conversation-started .voice-wave,
+.voice-workspace.is-conversation-started .companion-doodle { display: none; }
+.voice-workspace.is-conversation-started .companion-intro { text-align: left; }
+.voice-workspace.is-conversation-started .companion-intro h2 { margin: 0; font-size: 20px; }
+.voice-workspace.is-conversation-started .companion-intro p { margin: 3px 0 0; font-size: 8px; }
+.voice-workspace.is-conversation-started .character-picker,
+.voice-workspace.is-conversation-started .custom-character-note { display: none; }
+
+.live-candidates {
+  margin: 9px 0 11px;
+  padding: 10px;
+  border: 1.2px solid var(--line-soft);
+  border-radius: 13px 10px 14px 9px;
+  background: rgba(255, 253, 247, .52);
+}
+.live-candidates-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.live-candidates-head b { font-family: var(--font-display); font-size: 16px; font-weight: 400; }
+.live-candidates-head span { color: var(--muted); font-family: var(--font-hand); font-size: 8px; }
+.live-candidate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.live-candidate {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border: 1.2px solid var(--line-soft);
+  border-radius: 12px 9px 13px 8px;
+  background: var(--paper-2);
+  cursor: pointer;
+  transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+.live-candidate:hover { transform: translateY(-2px); border-color: var(--ink-2); }
+.live-candidate.is-selected { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.live-candidate img,
+.live-candidate .live-image-placeholder { display: block; width: 100%; aspect-ratio: 1/1; object-fit: contain; background: var(--paper-3); }
+.live-candidate figcaption { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 6px 7px; border-top: 1px solid var(--line-soft); font-family: var(--font-hand); font-size: 8px; }
+.live-candidate figcaption b { font-weight: 600; }
+.live-candidate figcaption span { color: var(--muted); font-size: 7px; }
+.live-candidate.is-selected figcaption span { color: var(--ink); }
+@media (max-width: 620px) {
+  .live-candidates-head { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .live-candidate-grid { gap: 5px; }
+}
+.live-output.has-candidates .live-main-card { display: none; }
+.live-output.has-candidates .live-output-body { grid-template-columns: minmax(0, 1fr); }
+.live-output.has-candidates .live-ip-note { min-height: 0; }
+.live-result { margin: 10px 0 12px; padding: 9px; border: 1.4px solid var(--ink); border-radius: 14px 10px 15px 9px; background: var(--paper-3); }
+.live-result-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.live-result-head b { font-family: var(--font-display); font-size: 18px; font-weight: 400; }
+.live-result-head span { color: var(--muted); font-family: var(--font-hand); font-size: 8px; }
+.live-result video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; border-radius: 9px; background: var(--paper-2); }

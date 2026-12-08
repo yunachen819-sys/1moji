@@ -29,6 +29,8 @@ def make_fal_server():
     srv.fal_model = server.DEFAULTS["FAL_MODEL"]
     srv.fal_image_model = server.DEFAULTS["FAL_IMAGE_MODEL"]
     srv.timeout = 5
+    srv.upload_timeout = 5
+    srv.upload_cache = {}
     return srv
 
 
@@ -58,6 +60,35 @@ class FalHelperTests(unittest.TestCase):
         self.assertEqual(request.data, b"image-bytes")
         self.assertEqual(request.headers["Content-type"], "image/png")
         self.assertNotIn("Authorization", request.headers)
+        self.assertEqual(srv._open.call_args.args[1], 5)
+
+    def test_upload_cache_and_network_retry(self):
+        srv = make_fal_server()
+        srv.fal_upload_image = mock.Mock(side_effect=[
+            urllib.error.URLError("The write operation timed out"),
+            IMAGE_URL,
+        ])
+        with mock.patch.object(server.time, "sleep", return_value=None) as sleep_mock:
+            first = srv.fal_upload_image_cached(b"same-frame", "image/png")
+            second = srv.fal_upload_image_cached(b"same-frame", "image/png")
+        self.assertEqual(first, IMAGE_URL)
+        self.assertEqual(second, IMAGE_URL)
+        self.assertEqual(srv.fal_upload_image.call_count, 2)
+        sleep_mock.assert_called_once_with(1)
+
+    def test_upload_auth_failure_is_not_retried(self):
+        srv = make_fal_server()
+        error = urllib.error.HTTPError(
+            "https://rest.fal.ai/storage/upload/initiate",
+            401,
+            "Unauthorized",
+            {},
+            io.BytesIO(b"{}"),
+        )
+        srv.fal_upload_image = mock.Mock(side_effect=error)
+        with self.assertRaises(urllib.error.HTTPError):
+            srv.fal_upload_image_cached(b"frame", "image/png")
+        self.assertEqual(srv.fal_upload_image.call_count, 1)
 
     def test_completed_status_fetches_video_result(self):
         srv = make_fal_server()
@@ -308,6 +339,38 @@ class FalHttpFlowTests(unittest.TestCase):
         self.assertEqual(arguments["aspect_ratio"], "16:9")
         self.assertNotIn("image_url", arguments)
         self.httpd.fal_upload_image.assert_not_called()
+
+    def test_upload_timeout_retries_upload_only_and_never_submits(self):
+        self.httpd.fal_upload_image = mock.Mock(
+            side_effect=urllib.error.URLError("The write operation timed out")
+        )
+        request = urllib.request.Request(
+            self.base + "/api/video/generate",
+            data=json.dumps({"prompt": "test", "firstFrame": PNG_DATA_URL, "duration": 2}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with mock.patch.object(server.time, "sleep", return_value=None):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 502)
+        payload = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertEqual(payload["error"]["code"], "frame_upload_failed")
+        self.assertIn("没有创建视频任务", payload["error"]["message"])
+        self.assertEqual(self.httpd.fal_upload_image.call_count, 2)
+        self.httpd.create_fal_task.assert_not_called()
+
+    def test_submit_network_failure_is_not_retried(self):
+        self.httpd.create_fal_task = mock.Mock(
+            side_effect=urllib.error.URLError("The write operation timed out")
+        )
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            self.post_generate({"prompt": "test", "duration": 2})
+        self.assertEqual(caught.exception.code, 502)
+        payload = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertEqual(payload["error"]["code"], "video_submit_failed")
+        self.assertIn("没有自动重复提交", payload["error"]["message"])
+        self.assertEqual(self.httpd.create_fal_task.call_count, 1)
 
     def test_bad_frame_does_not_submit_paid_task(self):
         request = urllib.request.Request(

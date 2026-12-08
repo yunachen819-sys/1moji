@@ -1,0 +1,25 @@
+# Secrets and local runtime data must never enter the image.
+.env
+.env.*
+data/
+runtime/
+tls/
+
+# Version control and local machine files.
+.git/
+.gitignore
+.DS_Store
+._*
+
+# Development-only files.
+docs/
+tools/
+deploy/
+__pycache__/
+*.pyc
+*.log
+
+# Deployment files are not needed inside the image.
+Dockerfile
+.dockerignore
+docker-compose*.yml

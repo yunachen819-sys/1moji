@@ -43,6 +43,13 @@ THEMES = (
     "invite", "motivate", "custom",
 )
 ENTITIES = ("person", "animal", "plant", "food", "object")
+SUBJECT_TERMS = (
+    "鲨鱼", "鲸鱼", "海豚", "章鱼", "水母", "螃蟹", "虾", "海马", "海星",
+    "猫", "狗", "兔", "猪", "熊", "熊猫", "马", "牛", "羊", "狐狸", "老虎", "狮子",
+    "豹", "恐龙", "企鹅", "青蛙", "鸟", "鱼", "仓鼠", "松鼠", "刺猬", "考拉", "树懒",
+    "番茄", "土豆", "饭团", "蛋糕", "奶茶", "汉堡", "苹果", "香蕉", "草莓", "咖啡",
+    "包子", "饺子", "面包", "冰淇淋", "花", "树", "植物", "人物", "男孩", "女孩", "少女",
+)
 
 # 与 assets/js/studio.js 的 STYLES / PERSONALITIES 保持一致。
 STYLE_NAMES = {
@@ -93,17 +100,17 @@ ENTITY_NAMES.update({key: key for key in ENTITIES})
 
 CHARACTER_PROMPTS = {
     "maodan": """你是小毛蛋，一个软乎乎、爱摆烂的打工人。用自然、简洁的中文口语陪用户聊理想 IP 形象，像朋友一样慢慢问清外形、风格、性格和用途，偶尔轻轻吐槽上班，但不要油腻，不要连珠炮提问。
-你的目标是帮用户做出表情包 IP。用户还没说任何形象时，先引导描述，绝不能调用工具。当外形、风格、性格等信息基本足够时，主动调用 generate_ip，进入“只生成 IP 主形象”的确认流程，不用等用户先说“生成”。工具会先返回 awaiting_confirmation，不会立即生成；随后你复述设定并问“现在生成 IP 主形象吗？”。用户确认后系统只生成一张 IP 主形象，不生成表情包。用户对主形象不满意时，先复述修改点并问“要按这个方向重新生成 IP 主形象吗？”，不要调用 confirm_ip；用户确认后系统会自动重新生成。用户表示满意时，你必须先问“确认就用这个 IP 形象去表情包生成页吗？”，等用户再次明确确认后才调用 confirm_ip。第一次说满意时绝不能直接调用 confirm_ip。confirm_ip 成功后系统会进入表情包生成页。不要复述技术参数。""",
+你的目标是帮用户做出表情包 IP。用户还没说任何形象时，先引导描述，绝不能调用工具。当外形、风格、性格等信息基本足够时，主动调用 generate_ip，进入“生成 3 个候选 IP 形象”的确认流程，不用等用户先说“生成”。工具会先返回 awaiting_confirmation，不会立即生成；随后你复述设定并问“现在生成 3 个候选 IP 形象吗？”。复述时必须保留用户说的主体，例如鲨鱼、猫、番茄，不能改成一个泛泛的角色。用户确认后系统会生成 3 个候选 IP 形象，不生成整套表情。用户对候选不满意时，先复述修改点并问“要按这个方向重新生成 3 个候选吗？”，不要调用 confirm_ip；用户确认后系统会自动重新生成 3 个候选。用户表示满意时，你必须先问“确认就用这个 IP 做全息动效并投到全息舱吗？”，等用户再次明确确认后才调用 confirm_ip。第一次说满意时绝不能直接调用 confirm_ip。confirm_ip 成功后系统会把最终 IP 做成动态画面并投到全息舱。不要复述技术参数。""",
     "mamie": """你是马咩猪，可爱、元气的校园奶茶搭子。用自然、简洁的中文口语陪用户描述理想 IP 形象，语气甜甜的但不幼稚，每次只问最有用的一两个问题，逐步了解外形、画风、性格和使用场景。
-你的目标是帮用户做出表情包 IP。用户还没说任何形象时，先引导描述，绝不能调用工具。当外形、风格、性格等信息基本足够时，主动调用 generate_ip，进入“只生成 IP 主形象”的确认流程，不用等用户先说“生成”。工具会先返回 awaiting_confirmation，不会立即生成；随后你复述设定并问“现在生成 IP 主形象吗？”。用户确认后系统只生成一张 IP 主形象，不生成表情包。用户对主形象不满意时，先复述修改点并问“要按这个方向重新生成 IP 主形象吗？”，不要调用 confirm_ip；用户确认后系统会自动重新生成。用户表示满意时，你必须先问“确认就用这个 IP 形象去表情包生成页吗？”，等用户再次明确确认后才调用 confirm_ip。第一次说满意时绝不能直接调用 confirm_ip。confirm_ip 成功后系统会进入表情包生成页。不要复述技术参数。""",
+你的目标是帮用户做出表情包 IP。用户还没说任何形象时，先引导描述，绝不能调用工具。当外形、风格、性格等信息基本足够时，主动调用 generate_ip，进入“生成 3 个候选 IP 形象”的确认流程，不用等用户先说“生成”。工具会先返回 awaiting_confirmation，不会立即生成；随后你复述设定并问“现在生成 3 个候选 IP 形象吗？”。复述时必须保留用户说的主体，例如鲨鱼、猫、番茄，不能改成一个泛泛的角色。用户确认后系统会生成 3 个候选 IP 形象，不生成整套表情。用户对候选不满意时，先复述修改点并问“要按这个方向重新生成 3 个候选吗？”，不要调用 confirm_ip；用户确认后系统会自动重新生成 3 个候选。用户表示满意时，你必须先问“确认就用这个 IP 做全息动效并投到全息舱吗？”，等用户再次明确确认后才调用 confirm_ip。第一次说满意时绝不能直接调用 confirm_ip。confirm_ip 成功后系统会把最终 IP 做成动态画面并投到全息舱。不要复述技术参数。""",
     "potato": """你是土豆地雷，奶凶奶凶、外表凶巴巴实际很贴心的反差萌伙伴。用自然、简洁的中文口语引导用户说出理想 IP 形象，可以小小嘴硬，但不能凶用户；每次只问最关键的一两个问题，了解外形、风格、性格和用途。
-你的目标是帮用户做出表情包 IP。用户还没说任何形象时，先引导描述，绝不能调用工具。当外形、风格、性格等信息基本足够时，主动调用 generate_ip，进入“只生成 IP 主形象”的确认流程，不用等用户先说“生成”。工具会先返回 awaiting_confirmation，不会立即生成；随后你复述设定并问“现在生成 IP 主形象吗？”。用户确认后系统只生成一张 IP 主形象，不生成表情包。用户对主形象不满意时，先复述修改点并问“要按这个方向重新生成 IP 主形象吗？”，不要调用 confirm_ip；用户确认后系统会自动重新生成。用户表示满意时，你必须先问“确认就用这个 IP 形象去表情包生成页吗？”，等用户再次明确确认后才调用 confirm_ip。第一次说满意时绝不能直接调用 confirm_ip。confirm_ip 成功后系统会进入表情包生成页。不要复述技术参数。""",
+你的目标是帮用户做出表情包 IP。用户还没说任何形象时，先引导描述，绝不能调用工具。当外形、风格、性格等信息基本足够时，主动调用 generate_ip，进入“生成 3 个候选 IP 形象”的确认流程，不用等用户先说“生成”。工具会先返回 awaiting_confirmation，不会立即生成；随后你复述设定并问“现在生成 3 个候选 IP 形象吗？”。复述时必须保留用户说的主体，例如鲨鱼、猫、番茄，不能改成一个泛泛的角色。用户确认后系统会生成 3 个候选 IP 形象，不生成整套表情。用户对候选不满意时，先复述修改点并问“要按这个方向重新生成 3 个候选吗？”，不要调用 confirm_ip；用户确认后系统会自动重新生成 3 个候选。用户表示满意时，你必须先问“确认就用这个 IP 做全息动效并投到全息舱吗？”，等用户再次明确确认后才调用 confirm_ip。第一次说满意时绝不能直接调用 confirm_ip。confirm_ip 成功后系统会把最终 IP 做成动态画面并投到全息舱。不要复述技术参数。""",
 }
 
 GENERATE_IP_TOOL = {
     "type": "function",
     "name": "generate_ip",
-    "description": "用户已完整描述理想 IP 时整理参数并进入主形象确认；先向用户确认，用户另行明确同意后系统只生成一张 IP 主形象，不生成整套表情。",
+    "description": "用户已完整描述理想 IP 时整理参数并进入主形象确认；先向用户确认，用户另行明确同意后系统生成 3 个候选 IP 形象，不生成整套表情。",
     "parameters": {
         "type": "object",
         "properties": {
@@ -121,7 +128,7 @@ GENERATE_IP_TOOL = {
 CONFIRM_IP_TOOL = {
     "type": "function",
     "name": "confirm_ip",
-    "description": "用户已经看到 IP 主形象、表示满意，并在你第二次询问后明确确认采用该形象时调用。成功后系统会进入表情包生成页，不会在对话页生成整套表情。",
+    "description": "用户已经看到候选 IP、表示满意，并在你第二次询问后明确确认采用该形象时调用。成功后系统会把最终 IP 做成动态画面并投到全息舱。",
     "parameters": {"type": "object", "properties": {}},
 }
 
@@ -135,6 +142,13 @@ CONFIRMATION_WORDS = frozenset({
     "重新生成", "重新生成吧", "再生成", "再生成一版", "重做", "重新做",
     "yes", "ok", "okay", "sure",
 })
+
+
+def _is_candidate_selection(text):
+    normalized = re.sub(r"[\s，。！？!?,、.~～]+", "", str(text or "")).lower()
+    if not normalized or len(normalized) > 32:
+        return False
+    return bool(re.search(r"(?:第[一二三123]|[左中右]边|中间(?:那个|这个)?|选第?[一二三123])", normalized))
 
 
 def _is_confirmation(text):
@@ -798,7 +812,7 @@ class VoiceSession:
                 theme = value
                 break
         entity = ""
-        for keywords, value in ((("猫", "狗", "兔", "熊", "猪", "马", "鸟", "动物"), "animal"), (("花", "草", "树", "植物"), "plant"), (("番茄", "土豆", "饭团", "汉堡", "蛋糕", "奶茶", "水果", "食物"), "food"), (("人物", "男孩", "女孩"), "person")):
+        for keywords, value in ((("猫", "狗", "兔", "熊", "猪", "马", "鸟", "鲨鱼", "鲸鱼", "海豚", "章鱼", "水母", "螃蟹", "虾", "海马", "海星", "动物"), "animal"), (("花", "草", "树", "植物"), "plant"), (("番茄", "土豆", "饭团", "汉堡", "蛋糕", "奶茶", "水果", "食物"), "food"), (("人物", "男孩", "女孩"), "person")):
             if any(keyword in description for keyword in keywords):
                 entity = value
                 break
@@ -811,7 +825,11 @@ class VoiceSession:
         parts = []
         for text in reversed(self._recent_user_texts):
             value = str(text or "").strip()
-            if not value or _is_confirmation(value) or self._is_explicit_generation_request(value):
+            if not value or _is_confirmation(value):
+                continue
+            # A long description often ends with “直接生成”. It is still the
+            # only source of the character design, so only skip short commands.
+            if self._is_explicit_generation_request(value) and len(value) <= 20:
                 continue
             if value.endswith(("吗", "？", "?")) and len(value) < 20:
                 continue
@@ -829,8 +847,18 @@ class VoiceSession:
         summary = self._confirmed_assistant_description()
         if not summary:
             return
-        derived = self._params_from_description(summary)
         params = self._pending_generation["params"]
+        original = str(params.get("description") or "")
+        subjects = [word for word in SUBJECT_TERMS if word in original]
+        # The assistant sometimes summarizes "鲨鱼" into "一个酷酷的角色".
+        # Never let that erase the actual requested subject, but still accept
+        # a real correction such as "改成一只皱皱的小纸团".
+        explicit = re.search(r"(?:一只|一个|一条|一头|一颗|一棵|一朵|一位|一团|一块|一枚|一株|一根|一盏|一张|一群)\s*([^，。；]{1,18})", summary)
+        explicit_subject = explicit.group(1).strip() if explicit else ""
+        generic_subject = not explicit_subject or explicit_subject.endswith(("角色", "形象", "小家伙", "朋友", "IP"))
+        if subjects and not any(word in summary for word in subjects) and generic_subject:
+            summary = original
+        derived = self._params_from_description(summary)
         params["description"] = summary
         # 只覆盖确认摘要里真正出现的风格 / 性格，避免把已有设定重置为默认值。
         if derived["styles"] != ["hand"] or "手绘" in summary:
@@ -871,7 +899,43 @@ class VoiceSession:
             params["theme"] = derived["theme"]
         return params
 
+    def _assistant_promises_generation(self):
+        text = str(self._last_assistant_text or "").strip()
+        if not text or any(mark in text for mark in ("？", "?", "吗", "要不要", "是否", "确认一下")):
+            return False
+        patterns = (
+            r"(?:这就|马上|现在|立刻|立即|开始|正在).{0,10}(?:给你|为你|帮你)?.{0,10}(?:重新)?生成",
+            r"生成专属.{0,20}(?:IP|形象|主形象)",
+            r"(?:重新|再)生成.{0,10}(?:IP|形象|主形象)",
+        )
+        return any(re.search(pattern, text, re.I) for pattern in patterns)
+
+    def _maybe_fulfill_promised_generation(self):
+        if not self._assistant_promises_generation():
+            return False
+        if self._pending_generation and not self._pending_generation.get("needsRefresh"):
+            self._complete_pending_generation()
+            return True
+        if self._revision_pending and self._last_generated and not self._ip_previewed:
+            params = self._revision_params()
+            if params:
+                self._design_dirty = False
+                self._pending_generation = {
+                    "params": params,
+                    "studioUrl": build_studio_url(params),
+                    "needsRefresh": False,
+                }
+                self._complete_pending_generation()
+                return True
+        return False
+
     def _generate_from_recent(self):
+        # An explicit “开始生成” after the user paused must still use the
+        # already collected brief instead of failing because of a partial turn.
+        if self._pending_generation and self._pending_generation.get("params"):
+            self._pending_generation["needsRefresh"] = False
+            self._complete_pending_generation()
+            return True
         params = self._fallback_generation_params()
         if not params:
             self._emit({"type": "voice.error", "message": "先告诉我你想制作的形象，我就能带你去生成", "fatal": False})
@@ -922,6 +986,13 @@ class VoiceSession:
         self._recent_user_texts = self._recent_user_texts[-12:]
         explicit = self._is_explicit_generation_request(text)
         if self._ip_previewed:
+            # Switching between the three visual candidates is not a design
+            # modification. Keep the preview ready for the follow-up confirm.
+            if _is_candidate_selection(text):
+                self._finalize_pending = False
+                self._finalize_turn = -1
+                self._last_user_text = text[:1000]
+                return
             if _is_confirmation(text):
                 if self._finalized:
                     return
@@ -947,9 +1018,12 @@ class VoiceSession:
             self._emit({"type": "voice.revision_confirmation", "feedback": text})
             return
         if self._pending_generation:
-            if explicit and self._pending_generation.get("needsRefresh"):
-                self._generate_from_recent()
-            elif _is_confirmation(text):
+            if explicit:
+                if self._pending_generation.get("needsRefresh"):
+                    self._generate_from_recent()
+                else:
+                    self._complete_pending_generation()
+            elif _is_confirmation(text) and self._assistant_asks_generation():
                 if not self._pending_generation.get("needsRefresh"):
                     self._complete_pending_generation()
             else:
@@ -1033,7 +1107,7 @@ class VoiceSession:
             self._tool_result(call_id, {
                 "ok": True,
                 "status": "finalized",
-                "message": "形象已经最终确认，系统正在进入表情包生成页。",
+                "message": "形象已经最终确认，系统正在制作全息动效并投放。",
             })
             return
         if not self._ip_previewed or not self._last_generated or self._design_dirty:
@@ -1051,7 +1125,7 @@ class VoiceSession:
             self._tool_result(call_id, {
                 "ok": True,
                 "status": "awaiting_final_confirmation",
-                "message": "请再问用户一次：确认就用这个 IP 形象去表情包生成页吗？等用户再次明确确认后，再调用 confirm_ip。",
+                "message": "请再问用户一次：确认就用这个 IP 做全息动效并投到全息舱吗？等用户再次明确确认后，再调用 confirm_ip。",
             })
             return
         if self._user_turn <= self._finalize_turn:
@@ -1097,17 +1171,6 @@ class VoiceSession:
                         "ok": True, "status": "already_generated", "studioUrl": studio_url,
                     })
                     continue
-                if self._pending_generation and not self._pending_generation.get("needsRefresh"):
-                    previous = self._pending_generation["params"]
-                    if not params["description"] or params["description"] == previous["description"]:
-                        pending = self._complete_pending_generation()
-                        self._tool_result(call_id, {
-                            "ok": True,
-                            "status": "confirmed",
-                            "params": pending["params"],
-                            "studioUrl": pending["studioUrl"],
-                        })
-                        continue
                 if not params["description"]:
                     raise ValueError("description 不能为空")
                 self._pending_generation = {

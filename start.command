@@ -7,6 +7,7 @@ cd "$(dirname "$0")" || exit 1
 
 PORT=8787
 URL="http://127.0.0.1:${PORT}/index.html"
+LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
 
 if lsof -nP -iTCP:${PORT} -sTCP:LISTEN >/dev/null 2>&1; then
   if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/video/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/voice/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/ip-description/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/auth/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/admin/config" && curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/content/config"; then
@@ -22,10 +23,14 @@ fi
 
 echo "正在启动 1moji 本地预览（含 AI 短片代理）…"
 echo "地址：${URL}"
+if [ -n "${LAN_IP}" ]; then
+  echo "全息舱展示：http://${LAN_IP}:${PORT}/holographic/show"
+  echo "全息舱控制台：http://${LAN_IP}:${PORT}/holographic/panel"
+fi
 echo "关闭这个终端窗口或按 Ctrl+C 即可停止。"
 echo ""
 
-python3 server.py --port "${PORT}" --bind 127.0.0.1 >/tmp/1moji-site.log 2>&1 &
+python3 server.py --port "${PORT}" --bind 0.0.0.0 >/tmp/1moji-site.log 2>&1 &
 SERVER_PID=$!
 
 # 等服务器热起来再打开浏览器

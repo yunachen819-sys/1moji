@@ -12,6 +12,9 @@
     groups: [],
     allVideos: [],
     quickUrls: [],
+    quickProject: null,
+    inlineGroups: [],
+    inlineUrls: [],
     renderToken: 0,
     videoErrorShown: false,
   };
@@ -32,8 +35,10 @@
     quickClose: $("#ipQuickClose"),
     quickCover: $("#ipQuickCover"),
     quickTitle: $("#ipQuickTitle"),
+    quickDesc: $("#ipQuickDesc"),
     quickMeta: $("#ipQuickMeta"),
     quickPacks: $("#ipQuickPacks"),
+    quickRecreate: $("#ipQuickRecreate"),
   };
 
   function safeName(value) {
@@ -131,24 +136,90 @@
     return groups.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  function enrichInlineGroup(group) {
+    const project = group.project;
+    const packs = group.packs.map((pack) => ({
+      ...pack,
+      items: (pack.items || []).map((item) => ({ ...item })),
+    }));
+    const packed = new Set(packs.flatMap((pack) => (pack.items || []).map((item) => item.videoId)).filter(Boolean));
+    const extraVideos = state.allVideos.filter((video) => video.ipId === project.id && !packed.has(video.id));
+    if (extraVideos.length) {
+      let dynamic = packs.find((pack) => pack.mode === 'dynamic');
+      if (!dynamic) {
+        dynamic = { title: `${project.characterName || '我的'} · 动态表情包`, mode: 'dynamic', items: [] };
+        packs.push(dynamic);
+      }
+      extraVideos.forEach((video) => {
+        const url = video.blob ? URL.createObjectURL(video.blob) : '';
+        if (url) state.inlineUrls.push(url);
+        const combo = video.combo || {};
+        dynamic.items.push({
+          label: video.title || [combo.emotion, combo.action, combo.caption].filter(Boolean).join(' + ') || 'AI 动态表情',
+          dataUrl: video.poster || '',
+          videoObjectUrl: url,
+        });
+      });
+    }
+    return { ...group, packs };
+  }
+
+  function inlineItem(item, mode) {
+    const source = item.videoObjectUrl || (mode === 'dynamic' ? item.videoDataUrl : '');
+    if (source) {
+      return `<video src="${escapeHtml(source)}"${item.dataUrl ? ` poster="${escapeHtml(item.dataUrl)}"` : ''} controls loop muted playsinline preload="metadata"></video>`;
+    }
+    return `<img src="${escapeHtml(item.dataUrl || item.thumb || '')}" alt="${escapeHtml(item.label || '表情')}" loading="lazy">`;
+  }
+
   function ipCard(group) {
     const project = group.project;
     const packs = group.packs;
     const title = project.characterName || project.title || '我的 IP';
-    const total = packs.reduce((sum, pack) => sum + (pack.items ? pack.items.length : 0), 0) + (group.extraVideoCount || 0);
-    const packCount = packs.length + (group.extraVideoCount && !packs.some((pack) => pack.mode === 'dynamic') ? 1 : 0);
-    const count = packCount ? `${packCount} 套 · ${total} 枚` : '等待第一套表情';
+    const description = project.tagline || project.custom || '这个 IP 的全部表情都收在这里。';
+    const total = packs.reduce((sum, pack) => sum + (pack.items ? pack.items.length : 0), 0);
+    const packBody = packs.length ? packs.map((pack, packIndex) => {
+      const items = Array.isArray(pack.items) ? pack.items : [];
+      return `
+        <section class="saved-ip-pack">
+          <div class="saved-ip-pack-head">
+            <div><h3>${escapeHtml(pack.title || `表情包 ${packIndex + 1}`)}</h3><span>${items.length} 枚 · ${pack.mode === 'dynamic' ? '动态' : '静态'}</span></div>
+            <button class="mini-btn" type="button" data-inline-pack="${escapeHtml(project.id)}:${packIndex}">下载这套</button>
+          </div>
+          <div class="saved-ip-items">
+            ${items.map((item, itemIndex) => `
+              <article class="saved-ip-item">
+                <div class="saved-ip-item-art">${inlineItem(item, pack.mode)}</div>
+                <div class="saved-ip-item-label">
+                  <span>${escapeHtml(item.label || `表情 ${itemIndex + 1}`)}</span>
+                  <button class="mini-btn" type="button" data-inline-item="${escapeHtml(project.id)}:${packIndex}:${itemIndex}">下载</button>
+                </div>
+              </article>`).join('')}
+          </div>
+        </section>`;
+    }).join('') : '<p class="saved-ip-no-pack">这个 IP 还没有生成表情包。</p>';
+
     return `
-      <a class="saved-card saved-card--ip" href="creation.html?id=${encodeURIComponent(project.id)}&kind=ip&v=20261206-1" data-quick-ip="${escapeHtml(project.id)}" aria-label="查看${escapeHtml(title)}的全部表情包">
-        <div class="saved-preview saved-preview--ip">
-          <span class="tape saved-tape" aria-hidden="true"></span>
-          <img src="${escapeHtml(coverFor(project))}" alt="${escapeHtml(title)}的 IP 形象" loading="lazy">
+      <article class="saved-ip-project" data-project-id="${escapeHtml(project.id)}">
+        <div class="saved-ip-head">
+          <div class="saved-ip-cover">
+            <span class="tape" aria-hidden="true"></span>
+            <img src="${escapeHtml(coverFor(project))}" alt="${escapeHtml(title)}的 IP 形象" loading="lazy">
+          </div>
+          <div class="saved-ip-copy">
+            <p class="section-kicker">MY IP · 我的 IP</p>
+            <h2>${escapeHtml(title)}</h2>
+            <p class="saved-ip-desc">${escapeHtml(description)}</p>
+            <p class="saved-ip-meta">${packs.length} 套表情 · ${total} 枚 · ${escapeHtml(timeAgo(project.createdAt))}</p>
+          </div>
+          <div class="saved-ip-side">
+            <button class="btn btn--ink saved-ip-recreate" type="button" data-inline-recreate="${escapeHtml(project.id)}">二次创作</button>
+            <button class="mini-btn" type="button" data-inline-cover="${escapeHtml(project.id)}">下载 IP 封面</button>
+            <button class="mini-btn mini-btn--danger" type="button" data-inline-delete="${escapeHtml(project.id)}">删除这个 IP</button>
+          </div>
         </div>
-        <div class="saved-ip-caption">
-          <b>${escapeHtml(title)}</b>
-          <span>${count} · 点击查看</span>
-        </div>
-      </a>`;
+        <div class="saved-ip-packs">${packBody}</div>
+      </article>`;
   }
 
   function videoCard(record) {
@@ -190,6 +261,7 @@
 
   function updateTabs() {
     if (els.quickClose) els.quickClose.addEventListener("click", closeQuickIp);
+  if (els.quickRecreate) els.quickRecreate.addEventListener("click", () => startRecreate(state.quickProject));
   if (els.quickDialog) {
     els.quickDialog.addEventListener("click", (event) => {
       if (event.target === els.quickDialog) closeQuickIp();
@@ -260,6 +332,76 @@
     return `<img src="${escapeHtml(item.dataUrl || item.thumb || '')}" alt="${escapeHtml(item.label || '表情')}" loading="lazy">`;
   }
 
+  function startRecreate(project) {
+    if (!project) return;
+    const handoff = {
+      id: project.id,
+      characterId: project.characterId || '',
+      characterName: project.characterName || project.title || '我的 IP',
+      ipImage: project.ipImage || '',
+      ipOriginal: project.ipOriginal || project.ipImage || '',
+      tags: project.tags || [],
+      tagline: project.tagline || '',
+      createdAt: project.createdAt || Date.now(),
+    };
+    try {
+      sessionStorage.setItem('moji.recreate.ip.v1', JSON.stringify(handoff));
+      window.location.href = 'studio.html?recreate=1';
+    } catch (error) {
+      M.toast('IP 形象读取失败，请重新打开这个 IP 再试');
+    }
+  }
+
+  function inlineGroup(id) {
+    return state.inlineGroups.find((group) => group.project.id === id);
+  }
+
+  async function downloadInlineItem(item, project, index = 0) {
+    if (!item) return;
+    const base = `1moji-${safeName(project.characterName)}-${String(index + 1).padStart(2, '0')}-${safeName(item.label || '表情')}`;
+    const videoSource = item.videoObjectUrl || item.videoDataUrl;
+    if (videoSource) {
+      try {
+        const blob = await (await fetch(videoSource)).blob();
+        M.downloadBlob(blob, `${base}.mp4`);
+      } catch (error) {
+        M.toast('这段动效下载失败，请稍后再试');
+      }
+      return;
+    }
+    const source = item.dataUrl || item.thumb;
+    if (source) {
+      const ext = String(source).startsWith('data:image/webp') ? 'webp' : 'png';
+      M.downloadDataUrl(source, `${base}.${ext}`);
+    }
+  }
+
+  async function downloadInlinePack(group, packIndex) {
+    const pack = group && group.packs[packIndex];
+    if (!pack) return;
+    const items = pack.items || [];
+    items.forEach((item, index) => {
+      setTimeout(() => downloadInlineItem(item, group.project, index), index * 160);
+    });
+    if (items.length) M.toast(`${pack.title || '这套表情'}已开始下载`);
+  }
+
+  async function deleteInlineProject(group) {
+    if (!group || !window.confirm('删除这个 IP 和它名下的全部表情？此操作不可撤销。')) return;
+    if (M.removeCreationGroup) M.removeCreationGroup(group.project.id);
+    else M.removeSaved(group.project.id);
+    try {
+      const videos = await M.getVideoCreations();
+      for (const video of videos.filter((item) => item.ipId === group.project.id)) {
+        await M.removeVideoCreation(video.id);
+      }
+    } catch (error) {
+      // The image records are already removed.
+    }
+    await render();
+    M.toast('这个 IP 已从我的创作移除');
+  }
+
   function closeQuickIp() {
     if (!els.quickDialog) return;
     if (typeof els.quickDialog.close === 'function') els.quickDialog.close();
@@ -296,9 +438,11 @@
       });
     }
 
+    state.quickProject = project;
     els.quickCover.src = coverFor(project);
     els.quickCover.alt = `${project.characterName || '我的'}的 IP 形象`;
     els.quickTitle.textContent = project.characterName || project.title || '我的 IP';
+    els.quickDesc.textContent = project.tagline || project.custom || '这个 IP 的全部表情都收在这里，可以随时回来继续做新的。';
     const total = packs.reduce((sum, pack) => sum + pack.items.length, 0);
     els.quickMeta.textContent = `${packs.length} 套表情 · ${total} 枚 · 全部来自同一个 IP`;
     els.quickPacks.innerHTML = packs.length ? packs.map((pack) => `
@@ -332,6 +476,8 @@
     state.videos = videos;
     revokeVideoUrls();
 
+    state.inlineUrls.forEach((url) => URL.revokeObjectURL(url));
+    state.inlineUrls = [];
     const groups = groupSaved(savedRecords);
     state.groups = groups;
     state.allVideos = allVideos;
@@ -345,8 +491,10 @@
       }
     }));
     if (token !== state.renderToken) return;
+    const inlineGroups = groups.map(enrichInlineGroup);
+    state.inlineGroups = inlineGroups;
     const cards = [
-      ...groups.map((group) => ({ type: 'ip', data: group, createdAt: group.updatedAt })),
+      ...inlineGroups.map((group) => ({ type: 'ip', data: group, createdAt: group.updatedAt })),
       ...videos.map((record) => ({ type: 'video', data: record, createdAt: Number(record.createdAt || 0) })),
     ].sort((a, b) => b.createdAt - a.createdAt);
     const total = cards.length;
@@ -404,10 +552,41 @@
   }
 
   els.savedGrid.addEventListener("click", async (event) => {
-    const ipCardLink = event.target.closest("[data-quick-ip]");
-    if (ipCardLink) {
-      event.preventDefault();
-      openQuickIp(ipCardLink.dataset.quickIp);
+    const recreate = event.target.closest("[data-inline-recreate]");
+    if (recreate) {
+      const group = inlineGroup(recreate.dataset.inlineRecreate);
+      if (group) startRecreate(group.project);
+      return;
+    }
+    const inlineCover = event.target.closest("[data-inline-cover]");
+    if (inlineCover) {
+      const group = inlineGroup(inlineCover.dataset.inlineCover);
+      if (group) {
+        M.downloadDataUrl(coverFor(group.project), `1moji-${safeName(group.project.characterName)}-IP封面.png`);
+        M.toast('IP 封面已开始下载');
+      }
+      return;
+    }
+    const inlineDelete = event.target.closest("[data-inline-delete]");
+    if (inlineDelete) {
+      await deleteInlineProject(inlineGroup(inlineDelete.dataset.inlineDelete));
+      return;
+    }
+    const inlinePack = event.target.closest("[data-inline-pack]");
+    if (inlinePack) {
+      const [id, packIndex] = inlinePack.dataset.inlinePack.split(":");
+      await downloadInlinePack(inlineGroup(id), Number(packIndex));
+      return;
+    }
+    const inlineItemButton = event.target.closest("[data-inline-item]");
+    if (inlineItemButton) {
+      const [id, packIndex, itemIndex] = inlineItemButton.dataset.inlineItem.split(":").map((part, index) => index ? Number(part) : part);
+      const group = inlineGroup(id);
+      const item = group && group.packs[packIndex] && group.packs[packIndex].items[itemIndex];
+      if (item) {
+        await downloadInlineItem(item, group.project, itemIndex);
+        M.toast('这一枚表情已开始下载');
+      }
       return;
     }
     const download = event.target.closest("[data-download-saved]");

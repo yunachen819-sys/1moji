@@ -3,6 +3,7 @@
   const GUEST_KEY = "moji.auth.guest.v1";
   const NOTICE_KEY = "moji.auth.notice.v1";
   const AUTH_USER_KEY = "moji.auth.user.v1";
+  const GUEST_SESSION_KEY = "moji.auth.guest.session.v1";
 
   function cacheUser(user) {
     try {
@@ -189,6 +190,7 @@
         if (!response.ok) throw new Error("退出失败");
         removeGuest();
         cacheUser(null);
+        try { localStorage.removeItem(GUEST_SESSION_KEY); } catch (error) { /* no-op */ }
         renderAnonymous();
         notify("已退出登录，仍可继续以游客身份体验");
         window.dispatchEvent(new CustomEvent("moji:auth-changed", { detail: { authenticated: false } }));

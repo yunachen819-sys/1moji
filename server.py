@@ -16,6 +16,7 @@
 import argparse
 import base64
 import binascii
+import hashlib
 import http.cookies
 import json
 import os
@@ -43,6 +44,31 @@ import voice_bridge
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ENV_FILE = os.path.join(ROOT, ".env")
+HOLO_DIR = os.path.join(ROOT, "runtime", "holographic")
+HOLO_STATE_FILE = os.path.join(HOLO_DIR, "state.json")
+HOLO_LOCK = threading.Lock()
+
+
+def read_holographic_state():
+    with HOLO_LOCK:
+        try:
+            with open(HOLO_STATE_FILE, "r", encoding="utf-8") as handle:
+                state = json.load(handle)
+                if isinstance(state, dict):
+                    return state
+        except (OSError, ValueError):
+            pass
+        return {"version": 0, "video": None, "audio": {"enabled": True, "volume": 1}}
+
+
+def write_holographic_state(state):
+    os.makedirs(HOLO_DIR, exist_ok=True)
+    target = HOLO_STATE_FILE
+    temp_path = target + ".tmp"
+    with HOLO_LOCK:
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(state, handle, ensure_ascii=False)
+        os.replace(temp_path, target)
 
 DEFAULTS = {
     "VIDEO_PROVIDER": "fal",
@@ -50,6 +76,7 @@ DEFAULTS = {
     "FAL_MODEL": "minimax/h3-max-turbo/text-to-video",
     "FAL_IMAGE_MODEL": "minimax/h3-max-turbo/image-to-video",
     "FAL_TIMEOUT": "60",
+    "FAL_UPLOAD_TIMEOUT": "90",
     "IMAGE_PROVIDER": "fal",
     "FAL_FLUX_EDIT_MODEL": "fal-ai/flux-2-pro/edit",
     "FAL_IMAGE_TIMEOUT": "240",
@@ -197,6 +224,7 @@ class MojiServer(ThreadingHTTPServer):
         self.fal_api_key = env("FAL_KEY")
         self.fal_model = env("FAL_MODEL", DEFAULTS["FAL_MODEL"]).strip("/")
         self.fal_image_model = env("FAL_IMAGE_MODEL", DEFAULTS["FAL_IMAGE_MODEL"]).strip("/")
+        self.upload_timeout = float(env("FAL_UPLOAD_TIMEOUT", DEFAULTS["FAL_UPLOAD_TIMEOUT"]))
         # TokenHub 生图地址必须独立于视频 base_url；视频切到 fal 后也不能改写生图上游。
         self.tokenhub_base_url = env("TOKENHUB_BASE_URL", DEFAULTS["TOKENHUB_BASE_URL"]).rstrip("/")
         if self.video_provider == "fal":
@@ -234,6 +262,7 @@ class MojiServer(ThreadingHTTPServer):
         )
         self.tasks = {}          # task_id -> 上游地址、模型、参数、视频 URL 等
         self.images = {}         # image_id -> {"url": ..., "format": ..., "size": ...}
+        self.upload_cache = {}   # 图片 SHA-256 -> fal CDN URL 与上传时间
         self.busy = 0
         # 语音 Key 与 TokenHub 完全分离，绝不从浏览器请求中读取。
         self.voice_manager = voice_bridge.VoiceManager(
@@ -299,6 +328,7 @@ class MojiServer(ThreadingHTTPServer):
             "POST",
             FAL_REST_BASE + "/storage/upload/initiate?storage_type=fal-cdn-v3",
             {"file_name": "1moji-%s.%s" % (uuid.uuid4().hex, extension), "content_type": content_type},
+            timeout=getattr(self, "upload_timeout", self.timeout),
         )
         upload_url = initiated.get("upload_url")
         file_url = initiated.get("file_url")
@@ -315,9 +345,39 @@ class MojiServer(ThreadingHTTPServer):
             headers={"Content-Type": content_type, "User-Agent": "1moji/1.0"},
             method="PUT",
         )
-        with self._open(req, self.timeout) as resp:
+        with self._open(req, getattr(self, "upload_timeout", self.timeout)) as resp:
             resp.read()
         return file_url
+
+    def fal_upload_image_cached(self, raw, content_type):
+        """同图短期复用；仅上传阶段可重试，绝不在这里提交模型任务。"""
+        digest = hashlib.sha256(raw).hexdigest()
+        cache = getattr(self, "upload_cache", None)
+        if cache is None:
+            cache = self.upload_cache = {}
+        now = time.time()
+        record = cache.get(digest)
+        if record and now - record["saved_at"] < 6 * 3600:
+            return record["url"]
+        last_error = None
+        for attempt in range(2):
+            try:
+                url = self.fal_upload_image(raw, content_type)
+                if len(cache) >= 48:
+                    cache.clear()
+                cache[digest] = {"url": url, "saved_at": now}
+                return url
+            except urllib.error.HTTPError as exc:
+                # 鉴权或参数错误重试无意义；限流和服务端故障才允许再传一次。
+                if exc.code != 429 and exc.code < 500:
+                    raise
+                last_error = exc
+            except (urllib.error.URLError, socket.timeout, OSError) as exc:
+                last_error = exc
+            if attempt == 0:
+                sys.stderr.write("[1moji] fal 首帧上传失败，1 秒后仅重试上传（未提交模型任务）\n")
+                time.sleep(1)
+        raise last_error
 
     def create_fal_task(self, model, payload):
         return self.fal_json("POST", FAL_QUEUE_BASE + "/" + model.strip("/"), payload)
@@ -419,7 +479,7 @@ class MojiServer(ThreadingHTTPServer):
         image_urls = []
         for reference in payload.get("images") or []:
             raw, content_type = decode_data_url_image(reference)
-            image_urls.append(self.fal_upload_image(raw, content_type))
+            image_urls.append(self.fal_upload_image_cached(raw, content_type))
         if not image_urls:
             image_urls = [self.default_flux_image_url()]
         upload_seconds = time.monotonic() - started
@@ -597,6 +657,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/api/voice/"):
             self.handle_voice_post(path)
+            return
+        if path in ("/api/holographic/select", "/api/holographic/upload", "/api/holographic/audio"):
+            self.handle_holographic_post(path, query)
             return
         self.send_error(404, "Not Found")
 
@@ -974,6 +1037,15 @@ class Handler(SimpleHTTPRequestHandler):
     def handle_api_get(self, path, query):
         srv = self.server
 
+        if path == "/api/holographic/current":
+            state = read_holographic_state()
+            self.send_json(200, {"ok": True, **state})
+            return
+        media_match = re.fullmatch(r"/api/holographic/media/([a-f0-9]{32}\.(?:mp4|webm))", path)
+        if media_match:
+            self.serve_holographic_media(media_match.group(1))
+            return
+
         if path == "/api/content/config":
             self.send_json(200, {"ok": True, "dynamicData": True, "uploadFormats": ["png", "jpeg", "webp"], "maxImageBytes": content_module.MAX_IMAGE_BYTES})
             return
@@ -1345,10 +1417,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         srv.busy += 1
+        stage = "video_submit"
         try:
             if srv.video_provider == "fal":
+                stage = "frame_upload"
                 upload_started = time.monotonic()
-                image_url = srv.fal_upload_image(*frame_data) if frame_data else None
+                image_url = srv.fal_upload_image_cached(*frame_data) if frame_data else None
                 upload_seconds = time.monotonic() - upload_started
                 model = srv.fal_image_model if image_url else srv.fal_model
                 body = {
@@ -1361,6 +1435,7 @@ class Handler(SimpleHTTPRequestHandler):
                     body["image_url"] = image_url
                 else:
                     body["aspect_ratio"] = ratio
+                stage = "video_submit"
                 submit_started = time.monotonic()
                 data = srv.create_fal_task(model, body)
                 submit_seconds = time.monotonic() - submit_started
@@ -1414,7 +1489,18 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         except (urllib.error.URLError, socket.timeout, OSError) as exc:
-            self.fail(502, "upstream_unreachable", "连不上视频服务：%s" % exc)
+            if stage == "frame_upload":
+                self.fail(
+                    502,
+                    "frame_upload_failed",
+                    "首帧上传到 fal 时网络超时或连接中断。此次没有创建视频任务，也未产生视频生成费用；请重试，持续失败时请检查网络或代理。%s" % exc,
+                )
+            else:
+                self.fail(
+                    502,
+                    "video_submit_failed",
+                    "向 fal 提交视频任务时网络异常。为避免重复扣费，系统没有自动重复提交；请先在 fal 控制台确认任务是否已创建，再重试。%s" % exc,
+                )
             return
         finally:
             srv.busy -= 1
@@ -1772,6 +1858,135 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def handle_holographic_post(self, path, query):
+        if path == "/api/holographic/select":
+            try:
+                payload = self.read_json(max_bytes=16 * 1024, too_large_message="全息选择参数过大")
+            except ValueError as exc:
+                self.fail(400, "invalid_request", str(exc))
+                return
+            if not isinstance(payload, dict):
+                self.fail(400, "invalid_request", "缺少选择参数")
+                return
+            url = str(payload.get("url") or "").strip()
+            title = str(payload.get("title") or "全息动图").strip()[:120]
+            source = str(payload.get("source") or "").strip()[:30]
+            key = str(payload.get("key") or "").strip()[:240]
+            if not (url.startswith("/assets/video/") or re.fullmatch(r"/api/holographic/media/[a-f0-9]{32}\.(?:mp4|webm)", url)):
+                self.fail(400, "invalid_video_url", "只允许选择站内动图或已上传的全息视频")
+                return
+            state = read_holographic_state()
+            version = int(state.get("version") or 0) + 1
+            audio = state.get("audio") if isinstance(state.get("audio"), dict) else {"enabled": True, "volume": 1}
+            video = {"url": url, "title": title, "source": source, "key": key, "updatedAt": int(time.time() * 1000), "version": version}
+            write_holographic_state({"version": version, "video": video, "audio": audio})
+            self.send_json(200, {"ok": True, "video": video})
+            return
+
+        if path == "/api/holographic/audio":
+            try:
+                payload = self.read_json(max_bytes=8 * 1024, too_large_message="声音参数过大")
+            except ValueError as exc:
+                self.fail(400, "invalid_request", str(exc))
+                return
+            state = read_holographic_state()
+            audio = state.get("audio") if isinstance(state.get("audio"), dict) else {}
+            enabled = bool(payload.get("enabled", audio.get("enabled", True))) if isinstance(payload, dict) else True
+            try:
+                volume = float(payload.get("volume", audio.get("volume", 1))) if isinstance(payload, dict) else 1
+            except (TypeError, ValueError):
+                volume = 1
+            volume = max(0.0, min(1.0, volume))
+            state["audio"] = {"enabled": enabled, "volume": volume}
+            write_holographic_state(state)
+            self.send_json(200, {"ok": True, "audio": state["audio"]})
+            return
+
+        if path == "/api/holographic/upload":
+            raw_length = int(self.headers.get("Content-Length") or 0)
+            if raw_length <= 0:
+                self.fail(400, "empty_video", "没有收到视频内容")
+                return
+            if raw_length > 30 * 1024 * 1024:
+                self.fail(413, "video_too_large", "视频不能超过 30MB")
+                return
+            content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if content_type not in ("video/mp4", "video/webm", "application/octet-stream"):
+                self.fail(415, "unsupported_video", "只支持 MP4 或 WebM 视频")
+                return
+            ext = "webm" if content_type == "video/webm" else "mp4"
+            filename = uuid.uuid4().hex + "." + ext
+            os.makedirs(HOLO_DIR, exist_ok=True)
+            target = os.path.join(HOLO_DIR, filename)
+            try:
+                with open(target, "wb") as handle:
+                    remaining = raw_length
+                    while remaining > 0:
+                        chunk = self.rfile.read(min(64 * 1024, remaining))
+                        if not chunk:
+                            raise OSError("上传中断")
+                        handle.write(chunk)
+                        remaining -= len(chunk)
+            except OSError as exc:
+                try:
+                    os.remove(target)
+                except OSError:
+                    pass
+                self.fail(500, "upload_failed", "视频保存失败：%s" % exc)
+                return
+            self.send_json(200, {
+                "ok": True,
+                "url": "/api/holographic/media/" + filename,
+                "title": str((query.get("title") or ["全息动图"])[0])[:120],
+            })
+            return
+
+        self.fail(404, "not_found", "接口不存在")
+
+    def serve_holographic_media(self, filename):
+        target = os.path.join(HOLO_DIR, filename)
+        if not os.path.isfile(target):
+            self.fail(404, "not_found", "视频不存在")
+            return
+        size = os.path.getsize(target)
+        start, end = 0, size - 1
+        status = 200
+        range_header = self.headers.get("Range") or ""
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+        if match:
+            if match.group(1):
+                start = int(match.group(1))
+            if match.group(2):
+                end = int(match.group(2))
+            if start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.end_headers()
+                return
+            end = min(end, size - 1)
+            status = 206
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", "video/webm" if filename.endswith(".webm") else "video/mp4")
+        self.send_header("Content-Length", str(length))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-cache")
+        if status == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        try:
+            with open(target, "rb") as handle:
+                handle.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = handle.read(min(64 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
             return
 
     def serve_content_asset(self, asset_id):

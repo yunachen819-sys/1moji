@@ -252,7 +252,7 @@ class FunctionCallTests(unittest.TestCase):
 
         self.session.handle_upstream_event({
             "type": "conversation.item.input_audio_transcription.completed",
-            "item_id": "confirm-1", "transcript": "可以",
+            "item_id": "confirm-1", "transcript": "开始生成",
         })
         self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.transcript")
         event = self.session.next_event(timeout=0.1)
@@ -269,6 +269,39 @@ class FunctionCallTests(unittest.TestCase):
         self.assertEqual(duplicate_result["status"], "already_generated")
         self.assertIsNone(self.session.next_event(timeout=0.05))
 
+    def test_pause_or_partial_confirmation_does_not_generate(self):
+        arguments = json.dumps({
+            "description": "一只圆滚滚的小水獭", "styles": ["hand"], "personalities": ["soft"], "entity": "animal",
+        }, ensure_ascii=False)
+        self.session.handle_upstream_event({
+            "type": "response.function_call_arguments.done",
+            "items": [{"call_id": "pause-1", "name": "generate_ip", "arguments": arguments}],
+        })
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.confirmation")
+        self.session._last_assistant_text = "先告诉我它喜欢什么颜色，好吗？"
+        self.session.send_text("可以")
+        self.assertIsNone(self.session.next_event(timeout=0.05))
+        self.assertIsNotNone(self.session._pending_generation)
+        self.session.send_text("开始生成")
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.generate")
+
+    def test_assistant_generation_promise_does_not_auto_generate(self):
+        arguments = json.dumps({
+            "description": "圆滚滚的黑白蓝相间小企鹅，爱摆烂",
+            "styles": ["q", "hand"], "personalities": ["lazy"], "entity": "animal",
+        }, ensure_ascii=False)
+        self.session.handle_upstream_event({
+            "type": "response.function_call_arguments.done",
+            "items": [{"call_id": "promise-1", "name": "generate_ip", "arguments": arguments}],
+        })
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.confirmation")
+        self.session.handle_upstream_event({
+            "type": "response.output_text.done",
+            "text": "好嘞，这就给你生成专属的摆烂小企鹅 IP 主形象啦～",
+        })
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.text")
+        self.assertIsNone(self.session.next_event(timeout=0.05))
+
     def test_second_model_call_confirms_unchanged_parameters(self):
         arguments = json.dumps({"description": "一只蓝色小猫", "entity": "animal"}, ensure_ascii=False)
         for call_id in ("call-first", "call-second"):
@@ -278,10 +311,13 @@ class FunctionCallTests(unittest.TestCase):
             })
             if call_id == "call-first":
                 self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.confirmation")
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.confirmation")
+        self.assertIsNone(self.session.next_event(timeout=0.05))
+        self.assertIsNotNone(self.session._pending_generation)
+        self.session.send_text("开始生成")
         event = self.session.next_event(timeout=0.1)
         self.assertEqual(event["type"], "voice.generate")
-        result = json.loads(self.transport.sent[-1]["items"][0]["content"][0]["text"])
-        self.assertEqual(result["status"], "confirmed")
+        self.assertIsNone(self.session._pending_generation)
 
     def test_ready_status_can_be_replayed_to_late_sse_client(self):
         self.assertIsNone(self.session.current_status_event())
@@ -305,7 +341,7 @@ class FunctionCallTests(unittest.TestCase):
             "items": [{"call_id": "preview-1", "name": "generate_ip", "arguments": args}],
         })
         self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.confirmation")
-        self.session.send_text("可以")
+        self.session.send_text("开始生成")
         event = self.session.next_event(timeout=0.1)
         self.assertEqual(event["type"], "voice.generate")
         self.assertFalse(self.session._ip_previewed)
@@ -325,6 +361,33 @@ class FunctionCallTests(unittest.TestCase):
         self.assertIn("autogenerate=0", final["studioUrl"])
         self.assertNotIn("autogenerate=1", final["studioUrl"])
         self.assertTrue(self.session._finalized)
+
+    def test_generic_summary_does_not_erase_requested_shark(self):
+        self.session._pending_generation = {
+            "params": {
+                "theme": "roast", "customTheme": "", "styles": ["q"], "customStyles": [],
+                "personalities": ["fierce"], "entity": "animal",
+                "description": "一只灰蓝色的鲨鱼，奶凶",
+            },
+            "studioUrl": "studio.html",
+            "needsRefresh": False,
+        }
+        self.session._last_assistant_text = "我整理好了：一个奶凶的灰蓝色角色。现在要生成吗？"
+        self.session._align_pending_with_confirmation()
+        self.assertIn("鲨鱼", self.session._pending_generation["params"]["description"])
+
+    def test_candidate_selection_does_not_invalidate_ip_preview(self):
+        self._prepare_ip_preview()
+        for text in ("第二个", "选第三个", "中间这个"):
+            with self.subTest(text=text):
+                self.session.send_text(text)
+                self.assertIsNone(self.session.next_event(timeout=0.05))
+                self.assertTrue(self.session._ip_previewed)
+                self.assertFalse(self.session._revision_pending)
+        self.session.send_text("确认就用这个")
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.final_confirmation")
+        self.session.send_text("确认")
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.finalize")
 
     def test_duplicate_completed_transcript_does_not_count_as_second_confirmation(self):
         self._prepare_ip_preview()
@@ -366,6 +429,13 @@ class FunctionCallTests(unittest.TestCase):
         for text in rejected:
             with self.subTest(text=text):
                 self.assertIs(voice_bridge._is_confirmation(text), False)
+
+    def test_long_description_with_generate_command_still_generates(self):
+        self.session.send_text("我想要一只圆滚滚的奶油色小猫，手绘Q版，软萌治愈，用于打工人日常，可以直接生成")
+        event = self.session.next_event(timeout=0.1)
+        self.assertEqual(event["type"], "voice.generate")
+        self.assertEqual(event["params"]["entity"], "animal")
+        self.assertIn("奶油色小猫", event["params"]["description"])
 
     def test_explicit_generate_request_works_without_tool_call(self):
         self.session.send_text("我想要一只圆滚滚的橘猫，手绘Q版，有点懒，用于打工人日常")

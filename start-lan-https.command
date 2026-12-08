@@ -73,6 +73,8 @@ DNS.2 = ${LOCAL_NAME}
 DNS.3 = localhost
 IP.1 = ${LAN_IP}
 IP.2 = 127.0.0.1
+IP.3 = 10.10.10.26
+IP.4 = 10.10.12.216
 EOF
 
 CA_SUBJECT=""
@@ -95,7 +97,7 @@ CERT_UPDATED=""
 if [ -s "$SERVER_CERT" ]; then
   SERVER_INFO="$(openssl x509 -in "$SERVER_CERT" -noout -text 2>/dev/null || true)"
 fi
-if [ -n "$CA_UPDATED" ] || [ ! -s "$SERVER_KEY" ] || [ ! -s "$SERVER_CERT" ] || [[ "$SERVER_INFO" != *"IP Address:${LAN_IP}"* ]] || ! openssl x509 -in "$SERVER_CERT" -noout -checkend 86400 >/dev/null 2>&1; then
+if [ -n "$CA_UPDATED" ] || [ ! -s "$SERVER_KEY" ] || [ ! -s "$SERVER_CERT" ] || [[ "$SERVER_INFO" != *"IP Address:${LAN_IP}"* ]] || [[ "$SERVER_INFO" != *"IP Address:10.10.10.26"* ]] || [[ "$SERVER_INFO" != *"IP Address:10.10.12.216"* ]] || ! openssl x509 -in "$SERVER_CERT" -noout -checkend 86400 >/dev/null 2>&1; then
   CERT_UPDATED="yes"
   openssl req -new -newkey rsa:2048 -nodes -sha256 \
     -subj "/CN=${LAN_IP}" -config "$OPENSSL_CONFIG" \
