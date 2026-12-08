@@ -149,15 +149,18 @@
         if (!response.ok) throw new Error("账号服务未连接");
         const data = await response.json();
         const guestRequested = readGuest();
-        if (data.authenticated && data.user) {
+        if (data.authenticated && data.user && guestRequested) {
+          // Guest mode always wins locally until the user explicitly logs in.
+          // Keep the server cookie, but use the empty guest creation scope.
+          cacheUser(null);
+          renderGuest();
+          window.dispatchEvent(new CustomEvent("moji:auth-changed", { detail: { user: null } }));
+          cancelPendingNotice();
+        } else if (data.authenticated && data.user) {
           removeGuest();
           cacheUser(data.user);
           renderUser(data.user);
           window.dispatchEvent(new CustomEvent("moji:auth-changed", { detail: { user: data.user } }));
-          if (guestRequested) {
-            cancelPendingNotice();
-            notify("原账号仍处于登录状态，未能切换到游客模式");
-          }
         } else if (readGuest()) {
           cacheUser(null);
           renderGuest();

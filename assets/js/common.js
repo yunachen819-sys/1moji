@@ -8,6 +8,7 @@
     saved: "moji.saved.v1",
   };
   const AUTH_USER_KEY = "moji.auth.user.v1";
+  const GUEST_KEY = "moji.auth.guest.v1";
   const GUEST_SESSION_KEY = "moji.auth.guest.session.v1";
 
   function guestSessionId() {
@@ -25,6 +26,8 @@
 
   function currentUserScope() {
     try {
+      const guest = JSON.parse(localStorage.getItem(GUEST_KEY) || "null");
+      if (guest && guest.guest === true) return `guest-${guestSessionId()}`;
       const user = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || "null");
       if (user && user.id != null) return `user-${String(user.id)}`;
     } catch (error) {

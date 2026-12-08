@@ -444,6 +444,17 @@
     } finally {
       clearTimeout(timeout);
     }
+    // A fresh guest entry must start with a clean guest creation space.
+    try {
+      Object.keys(window.localStorage).forEach((key) => {
+        if (key === 'moji.saved.v1' || key === 'moji.history.v1'
+          || key.startsWith('moji.saved.v1.guest') || key.startsWith('moji.history.v1.guest')) {
+          window.localStorage.removeItem(key);
+        }
+      });
+    } catch (error) {
+      // Storage can be unavailable; a new guest session still isolates the UI.
+    }
     storageSet(window.localStorage, GUEST_KEY, JSON.stringify({ guest: true, since: Date.now() }));
     storageRemove(window.localStorage, AUTH_USER_KEY);
     storageSet(window.localStorage, GUEST_SESSION_KEY, newGuestSession());
