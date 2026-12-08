@@ -566,6 +566,7 @@
     ipReference: null,
     ip: null,
     ipVariants: [],
+    savedIpId: '',
     mode: null,
     captions: '今天也要开心呀\n我裂开了\n摸鱼中',
     count: 3,
@@ -1729,10 +1730,8 @@
     ipAiState.busy = true;
     updateSelectionSummary();
     try {
-      const ips = [];
-      for (let index = 0; index < candidates.length; index += 1) {
-        ips.push(await buildAiIpFromCandidate(candidates[index], index, candidates.length));
-      }
+      // Only the one the user just chose is kept and saved.
+      const ips = [await buildAiIpFromCandidate(candidates[0], 0, 1)];
       state.ipVariants = ips;
       state.ip = ips[0];
       state.mode = null;
@@ -1745,8 +1744,8 @@
       comboAutoQueue.length = 0;
       if (els.packName) els.packName.value = state.packName;
       if (els.packCaptions) els.packCaptions.value = '';
-      const savedResults = await Promise.all(ips.map((ip) => saveIpProject(ip)));
-      const savedCount = savedResults.filter(Boolean).length;
+      const saved = await saveIpProject(ips[0]);
+      const savedCount = saved ? 1 : 0;
       els.ipAiCandidates.hidden = true;
       els.ipResult.hidden = false;
       if (els.aiIpName) els.aiIpName.value = ips[0].name;
@@ -1756,9 +1755,9 @@
       renderComboChips();
       syncComboState();
       syncUi();
-      toast(savedCount === ips.length
-        ? `已保留 ${ips.length} 个 IP 形象并存进我的创作，可点击缩略图切换主角`
-        : `已保留 ${ips.length} 个形象，其中 ${savedCount} 个已存进我的创作`);
+      toast(savedCount
+        ? `已保存「${ips[0].name}」到我的创作`
+        : 'IP 已生成，但还没有保存成功');
     } catch (error) {
       toast(`采用失败：${error.message || '再试一次'}`);
     } finally {

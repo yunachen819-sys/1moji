@@ -172,18 +172,32 @@
     return `<img src="${escapeHtml(item.dataUrl || item.thumb || '')}" alt="${escapeHtml(item.label || '表情')}" loading="lazy">`;
   }
 
+  function englishMode() {
+    return Boolean(window.MojiI18n && window.MojiI18n.language === 'en');
+  }
+
+  function contentText(value, fallback) {
+    const text = String(value || '').trim();
+    if (!text) return fallback;
+    if (englishMode() && /[\u4e00-\u9fff]/.test(text)) return fallback;
+    return text;
+  }
+
   function ipCard(group) {
     const project = group.project;
     const packs = group.packs;
-    const title = project.characterName || project.title || '我的 IP';
-    const description = project.tagline || project.custom || '这个 IP 的全部表情都收在这里。';
+    const title = project.characterName || project.title || (englishMode() ? 'My 3D IP' : '我的 3D IP');
+    const description = contentText(
+      project.tagline || project.custom,
+      englishMode() ? 'A 3D IP created from a voice conversation.' : '这个 IP 的全部表情都收在这里。'
+    );
     const total = packs.reduce((sum, pack) => sum + (pack.items ? pack.items.length : 0), 0);
     const packBody = packs.length ? packs.map((pack, packIndex) => {
       const items = Array.isArray(pack.items) ? pack.items : [];
       return `
         <section class="saved-ip-pack">
           <div class="saved-ip-pack-head">
-            <div><h3>${escapeHtml(pack.title || `表情包 ${packIndex + 1}`)}</h3><span>${items.length} 枚 · ${pack.mode === 'dynamic' ? '动态' : '静态'}</span></div>
+            <div><h3 class="notranslate">${escapeHtml(pack.title || `表情包 ${packIndex + 1}`)}</h3><span>${items.length} 枚 · ${pack.mode === 'dynamic' ? '动态' : '静态'}</span></div>
             <button class="mini-btn" type="button" data-inline-pack="${escapeHtml(project.id)}:${packIndex}">下载这套</button>
           </div>
           <div class="saved-ip-items">
@@ -191,7 +205,7 @@
               <article class="saved-ip-item">
                 <div class="saved-ip-item-art">${inlineItem(item, pack.mode)}</div>
                 <div class="saved-ip-item-label">
-                  <span>${escapeHtml(item.label || `表情 ${itemIndex + 1}`)}</span>
+                  <span class="notranslate">${escapeHtml(item.label || `表情 ${itemIndex + 1}`)}</span>
                   <button class="mini-btn" type="button" data-inline-item="${escapeHtml(project.id)}:${packIndex}:${itemIndex}">下载</button>
                 </div>
               </article>`).join('')}
@@ -208,7 +222,7 @@
           </div>
           <div class="saved-ip-copy">
             <p class="section-kicker">MY IP · 我的 IP</p>
-            <h2>${escapeHtml(title)}</h2>
+            <h2 class="notranslate">${escapeHtml(title)}</h2>
             <p class="saved-ip-desc">${escapeHtml(description)}</p>
             <p class="saved-ip-meta">${packs.length} 套表情 · ${total} 枚 · ${escapeHtml(timeAgo(project.createdAt))}</p>
           </div>
@@ -223,7 +237,7 @@
   }
 
   function videoCard(record) {
-    const title = record.title || "我的 AI 短片";
+    const title = contentText(record.title, englishMode() ? 'AI Clip' : '我的 AI 短片');
     return `
       <a class="saved-card saved-card--ip" href="creation.html?id=${encodeURIComponent(record.id)}&kind=video&v=20261206-1" aria-label="查看${escapeHtml(title)}">
         <div class="saved-preview saved-preview--ip">
@@ -232,7 +246,7 @@
           <span class="saved-original-badge">AI 短片</span>
         </div>
         <div class="saved-ip-caption">
-          <b>${escapeHtml(title)}</b>
+          <b class="notranslate">${escapeHtml(title)}</b>
           <span>${record.duration ? `${escapeHtml(String(record.duration))} 秒 · ` : ""}点击查看</span>
         </div>
       </a>`;
@@ -479,7 +493,26 @@
     state.inlineUrls.forEach((url) => URL.revokeObjectURL(url));
     state.inlineUrls = [];
     const groups = groupSaved(savedRecords);
-    state.groups = groups;
+    // Older chat versions saved one IP record per publish. Keep only the most
+    // recent record for each voice-chat IP name.
+    const seenVoice = new Set();
+    const deduped = groups.filter((group) => {
+      const project = group.project;
+      const isVoice = project.origin === 'voice-chat' || project.tagline === '来自语音对话的 3D 全息 IP';
+      if (!isVoice) return true;
+      const key = String(project.characterName || project.title || '').trim();
+      if (!key) return true;
+      if (seenVoice.has(key)) {
+        try {
+          if (M.removeCreationGroup) M.removeCreationGroup(project.id);
+          else if (M.removeSaved) M.removeSaved(project.id);
+        } catch (error) { /* hide at least */ }
+        return false;
+      }
+      seenVoice.add(key);
+      return true;
+    });
+    state.groups = deduped;
     state.allVideos = allVideos;
     groups.forEach((group) => {
       const packed = new Set((group.packs || []).flatMap((pack) => (pack.items || []).map((item) => item.videoId)).filter(Boolean));
@@ -491,7 +524,7 @@
       }
     }));
     if (token !== state.renderToken) return;
-    const inlineGroups = groups.map(enrichInlineGroup);
+    const inlineGroups = deduped.map(enrichInlineGroup);
     state.inlineGroups = inlineGroups;
     const cards = [
       ...inlineGroups.map((group) => ({ type: 'ip', data: group, createdAt: group.updatedAt })),
@@ -670,6 +703,7 @@
   });
   window.addEventListener("moji:videos-changed", render);
   window.addEventListener("moji:auth-changed", () => render());
+  document.addEventListener("moji:lang-changed", () => render());
   window.addEventListener("focus", () => render());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) render();

@@ -53,6 +53,17 @@
     }, 140);
   }
 
+  function englishMode() {
+    return Boolean(window.MojiI18n && window.MojiI18n.language === 'en');
+  }
+
+  function contentText(value, fallback) {
+    const text = String(value || '').trim();
+    if (!text) return fallback;
+    if (englishMode() && /[\u4e00-\u9fff]/.test(text)) return fallback;
+    return text;
+  }
+
   function showToast(message) {
     if (!toast) return;
     toast.textContent = message;
@@ -128,7 +139,8 @@
         throw new Error((data.error && data.error.message) || `发送失败（HTTP ${response.status}）`);
       }
       currentSelection = { ...selection, url: data.video.url, key: data.video.key || selection.key };
-      currentTitle.textContent = selection.title;
+      currentTitle.textContent = selection.title || (englishMode() ? 'Holographic clip' : '全息短片');
+    currentTitle.classList.add('notranslate');
       syncCurrentCards();
       showToast('已发送到全息舱');
     } catch (error) {
@@ -162,8 +174,9 @@
     foot.className = 'holo-card-foot';
     const name = document.createElement('b');
     name.textContent = title;
+    name.classList.add('notranslate');
     const kind = document.createElement('span');
-    kind.textContent = subtitle || '';
+    kind.textContent = contentText(subtitle, englishMode() ? 'My creation' : '我的创作');
     foot.append(name, kind);
     card.appendChild(foot);
     card.addEventListener('click', () => sendToChamber(cardSelection(card)));
@@ -270,7 +283,7 @@
     const nextSignature = selectionSignature(selection);
     if (nextSignature !== selectionSignature(currentSelection)) {
       currentSelection = selection;
-      currentTitle.textContent = selection ? selection.title : '还没有选择视频';
+      currentTitle.textContent = selection ? contentText(selection.title, englishMode() ? 'Holographic clip' : '全息短片') : (englishMode() ? 'No video selected yet' : '还没有选择视频');
       syncCurrentCards();
     }
   }
@@ -306,6 +319,11 @@
       saveAudio();
     });
   }
+  document.addEventListener('moji:lang-changed', () => {
+    renderBuiltins();
+    renderMine();
+    pollCurrent();
+  });
   paintAudio();
   window.setInterval(pollCurrent, 1000);
 })();

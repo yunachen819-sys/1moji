@@ -431,3 +431,36 @@ body[data-page="chat"] {
 .live-result-head b { font-family: var(--font-display); font-size: 18px; font-weight: 400; }
 .live-result-head span { color: var(--muted); font-family: var(--font-hand); font-size: 8px; }
 .live-result video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; border-radius: 9px; background: var(--paper-2); }
+.live-ip-name {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px 12px;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1.2px solid var(--line-soft);
+  border-radius: 12px 9px 13px 8px;
+  background: rgba(255, 253, 247, .65);
+}
+.live-ip-name label { font-family: var(--font-display); font-size: 17px; white-space: nowrap; }
+.live-ip-name input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--white);
+  font-family: var(--font-hand);
+  font-size: 14px;
+  outline: 0;
+}
+.live-ip-name input:focus { box-shadow: 2px 2px 0 var(--ink); }
+.live-ip-name span { grid-column: 2; color: var(--muted); font-family: var(--font-hand); font-size: 8px; }
+@media (max-width: 620px) {
+  .live-ip-name { grid-template-columns: 1fr; gap: 5px; }
+  .live-ip-name span { grid-column: 1; }
+}
+.live-start-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 9px 11px; border: 1px dashed var(--line-soft); border-radius: 12px; background: rgba(255,253,247,.58); }
+.live-start-row .btn { min-height: 34px; padding: 7px 12px; font-size: 10px; }
+.live-start-row span { color: var(--muted); font-family: var(--font-hand); font-size: 8px; }
+@media (max-width: 620px) { .live-start-row { align-items: flex-start; flex-direction: column; gap: 4px; } }

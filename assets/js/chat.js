@@ -84,6 +84,10 @@
     liveOutputProfile: $('#liveOutputProfile'),
     liveCandidates: $('#liveCandidates'),
     liveCandidateGrid: $('#liveCandidateGrid'),
+    liveIpNameWrap: $('#liveIpNameWrap'),
+    liveIpName: $('#liveIpName'),
+    liveStartRow: $('#liveStartRow'),
+    liveStartBtn: $('#liveStartBtn'),
     liveResult: $('#liveResult'),
     liveResultVideo: $('#liveResultVideo'),
     workspace: $('#voiceConversation'),
@@ -643,6 +647,13 @@
     state.sendingText = true;
     markConversationStarted();
     selectCandidateFromText(text);
+    nameFromText(text);
+    if (pendingLiveParams && !liveBusy && !liveMainUrl && /(?:开始生成|生成吧|直接生成|开始做)/.test(text)) {
+      const params = pendingLiveParams;
+      pendingLiveParams = null;
+      if (els.liveStartRow) els.liveStartRow.hidden = true;
+      startLiveGeneration(params, paramsToStudioUrl(params));
+    }
     setControls();
     const message = addMessage('user', text, true);
     els.textInput.value = '';
@@ -802,6 +813,13 @@
     if (event.phase === 'completed') {
       if (selectCandidateFromText(text)) {
         setStatus(`已选中候选 ${liveCandidateIndex + 1}`, '想微调就直接说，或者换一个候选', state.micMuted ? '' : 'listening');
+      }
+      nameFromText(text);
+      if (pendingLiveParams && !liveBusy && !liveMainUrl && /(?:开始生成|生成吧|直接生成|开始做)/.test(text)) {
+        const params = pendingLiveParams;
+        pendingLiveParams = null;
+        if (els.liveStartRow) els.liveStartRow.hidden = true;
+        startLiveGeneration(params, paramsToStudioUrl(params));
       }
       updateMessage(currentUserMessage, text || '这段话没有识别清楚', false);
       lastUserMessage = currentUserMessage;
@@ -998,6 +1016,9 @@
     if (els.liveOutput) els.liveOutput.classList.remove('has-candidates');
     if (els.liveCandidates) els.liveCandidates.hidden = true;
     if (els.liveCandidateGrid) els.liveCandidateGrid.replaceChildren();
+    if (els.liveIpNameWrap) els.liveIpNameWrap.hidden = true;
+    if (els.liveIpName) els.liveIpName.value = '';
+    if (els.liveStartRow) els.liveStartRow.hidden = true;
     if (els.liveResult) els.liveResult.hidden = true;
     if (els.liveResultVideo) {
       els.liveResultVideo.pause();
@@ -1085,6 +1106,16 @@
     return selectLiveCandidate(index);
   }
 
+  function nameFromText(text) {
+    const value = String(text || '').trim();
+    const match = value.match(/(?:名字叫|取名叫|就叫|它叫|命名为|名字是)\s*([^，。！？!?\s]{1,20})/);
+    if (!match || !els.liveIpName || !liveCandidates.length) return false;
+    els.liveIpName.value = match[1];
+    if (els.liveIpNameWrap) els.liveIpNameWrap.hidden = false;
+    setStatus('已记下这个名字', '只使用你亲口说的名字，不会自动改名', state.micMuted ? '' : 'listening');
+    return true;
+  }
+
   async function startLiveGeneration(params, studioUrl, force = false) {
     const requestKey = `${studioUrl || paramsToStudioUrl(params)}|${JSON.stringify(params || {})}`;
     if (!force && liveRequestKey === requestKey && (liveBusy || liveMainUrl)) return;
@@ -1095,6 +1126,7 @@
     liveMainUrl = '';
     liveBusy = true;
     els.liveOutput.hidden = false;
+    if (els.liveStartRow) els.liveStartRow.hidden = true;
     els.liveOutputTitle.textContent = '正在生成 3 个候选 IP';
     els.liveStudioLink.href = liveStudioEditUrl(liveStudioUrl);
     els.liveRetryBtn.disabled = true;
@@ -1109,6 +1141,9 @@
     liveCandidates = [];
     liveCandidateIndex = 0;
     if (els.liveResult) els.liveResult.hidden = true;
+    if (els.liveIpNameWrap) els.liveIpNameWrap.hidden = true;
+    if (els.liveIpName) els.liveIpName.value = '';
+    if (els.liveStartRow) els.liveStartRow.hidden = true;
     renderLiveCandidates();
     renderLiveProfile(params);
     setLiveProgress(15, '正在生成 3 个候选 IP，通常需要几十秒…');
@@ -1146,7 +1181,8 @@
         }
       }
       els.liveOutputTitle.textContent = liveCandidates.length === 3 ? '3 个候选 IP 已生成' : `生成了 ${liveCandidates.length} 个候选`;
-      setLiveProgress(100, '直接说“第一个 / 第二个 / 第三个”选择，也可以点上面的候选');
+      if (els.liveIpNameWrap) els.liveIpNameWrap.hidden = false;
+      setLiveProgress(100, '先选一个候选，再给它起名字；名字只使用你输入的内容');
     } catch (error) {
       if (token !== liveGenerationToken) return;
       mainFrame.classList.remove('is-loading');
@@ -1401,7 +1437,7 @@
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.min(600 / image.width, 620 / image.height);
+    const scale = Math.min(520 / image.width, 560 / image.height);
     const width = image.width * scale;
     const height = image.height * scale;
     ctx.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
@@ -1410,7 +1446,7 @@
 
   const HOLO_ACTIONS = [
     { id: 'walk-back-forth', label: '左右来回走动', prompt: '先向画面左侧走几步，再转身走回右侧，像在镜头前来回散步' },
-    { id: 'spin', label: '原地转一圈', prompt: '原地完整转一圈，转的时候手臂自然展开，最后回到正面' },
+    { id: 'spin', label: '边走边转圈', prompt: '一边向侧面走几步一边完整转一圈，手臂自然展开，最后回到正面' },
     { id: 'happy-dance', label: '轻快跳舞', prompt: '做一段轻快的舞蹈，左右踏步、摆手、扭动身体，节奏明显' },
     { id: 'wave-dance', label: '挥手舞', prompt: '一边左右摇摆一边连续挥手，像在开心地打招呼' },
     { id: 'moonwalk', label: '滑步后退', prompt: '做滑步和后退步，再转身滑回原位，脚步有清楚的滑动感' },
@@ -1419,14 +1455,14 @@
     { id: 'tap-dance', label: '踢踏舞步', prompt: '做轻快的踢踏舞步，左右脚交替点地，身体跟着节奏晃动' },
     { id: 'jump-spin', label: '蹦跳转圈', prompt: '轻跳两下，再在空中转半圈落地，动作活泼' },
     { id: 'side-slide', label: '侧步滑行', prompt: '向左侧步滑行，再向右侧步滑回，双臂随身体摆动' },
-    { id: 'one-foot-spin', label: '单脚旋转', prompt: '抬起一只脚，以另一只脚为轴转两圈，再稳稳落地' },
+    { id: 'one-foot-spin', label: '单脚旋转', prompt: '抬起一只脚，一边以另一只脚为轴转两圈，一边向侧面移动，再稳稳落地' },
     { id: 'stretch-twist', label: '伸展扭腰', prompt: '先向上伸展双手，再左右扭腰，做一组舒展动作' },
     { id: 'clap-dance', label: '拍手舞', prompt: '一边踏步一边拍手，左右移动，笑容明显' },
     { id: 'wave-arms', label: '波浪手', prompt: '双臂做波浪形起伏，身体跟着左右流动，像海浪一样' },
     { id: 'street-dance', label: '街舞律动', prompt: '做一段简单的街舞律动，肩膀和膝盖跟着节拍上下起伏' },
     { id: 'back-walk-turn', label: '倒退走转身', prompt: '向后退几步，突然转身 180 度，再向前走回镜头前' },
     { id: 'circle-walk', label: '绕圈走', prompt: '在画面中绕一个小圈走动，身体始终面向镜头' },
-    { id: 'jump-clap', label: '跳跃击掌', prompt: '原地跳起并在空中击掌，落地后继续轻跳一次' },
+    { id: 'jump-clap', label: '跳跃击掌', prompt: '向侧面跳起并在空中击掌，落地后继续向另一侧轻跳一次' },
     { id: 'tail-spin', label: '甩尾转圈', prompt: '甩动尾巴或手臂，借着转身的惯性转一圈，动作灵动' },
     { id: 'nod-step', label: '点头踏步', prompt: '跟着节奏点头，同时左右踏步，像在打拍子' },
     { id: 'arm-swing-walk', label: '摆臂走路', prompt: '大幅度摆动手臂，从左走到右，再转身走回来' },
@@ -1447,7 +1483,7 @@
     { id: 'run-stop', label: '跑动急停', prompt: '向画面一侧小跑几步，突然急停，转身面对镜头' },
     { id: 'slide-turn', label: '滑步转身', prompt: '做一个滑步，接一个干净利落的转身，再摆出造型' },
     { id: 'heart-sway', label: '比心摇摆', prompt: '双手比心，左右摇摆身体，最后把心举到镜头前' },
-    { id: 'jump-360', label: '跳转 360 度', prompt: '原地起跳并完成 360 度转身，落地后保持微笑' },
+    { id: 'jump-360', label: '跳转 360 度', prompt: '向侧面起跳并在空中完成 360 度转身，落地后继续走动两步' },
     { id: 'blow-kiss', label: '走动飞吻', prompt: '向镜头走两步，送出一个飞吻，再害羞地退回去' },
     { id: 'twist-dance', label: '扭扭舞', prompt: '做经典的扭扭舞，膝盖和腰一起左右扭动，手臂跟着摆' },
     { id: 'jump-rope', label: '无绳跳绳', prompt: '假装在跳绳，双脚连续轻跳，手腕做出摇绳动作' },
@@ -1460,7 +1496,19 @@
     { id: 'salsa', label: '萨尔萨舞步', prompt: '做简单的萨尔萨舞步，前后踏步、摆胯，手臂自然摆动' },
   ];
 
+  const HOLO_PATHS = [
+    { id: 'left-near-right-far', prompt: '从画面左后方出发，走到镜头前（适度变大，仍全身完整），再横移到右侧，退到右后方（变小），最后走回画面中间' },
+    { id: 'front-back-circle', prompt: '先走到镜头前（变大），再绕到左侧远处（变小），从后方绕到右侧，最后回到镜头前' },
+    { id: 'diagonal-depth', prompt: '从右上远处斜着走到左下近处，再从左下近处走到右上远处，来回变化大小但始终全身完整' },
+    { id: 'zigzag', prompt: '在画面里走 Z 字形：左近→右远→左远→右近，持续左右移动并改变与镜头的距离' },
+    { id: 'center-sides', prompt: '先适度靠近镜头再退到画面左侧，横穿到右侧，再走到远处中间，最后适度走回镜头前' },
+    { id: 'circle-near', prompt: '沿着画面边缘绕一大圈，每绕到前方就适度靠近镜头，每绕到后方就远离镜头' },
+    { id: 'far-to-near', prompt: '从画面最深处的正中间出发，慢慢走到镜头前适度变大，再转身走回远处变小' },
+    { id: 'across-depth', prompt: '从左远处走到右近处，再退到左近处，横穿画面的同时不断前后移动' },
+  ];
+
   let selectedHoloAction = null;
+
 
   function holoActionStorageKey() {
     const scope = M && typeof M.currentUserScope === 'function' ? M.currentUserScope() : 'local';
@@ -1497,6 +1545,10 @@
     return selectedHoloAction;
   }
 
+  function pickHoloPath() {
+    return HOLO_PATHS[randomIndex(HOLO_PATHS.length)] || HOLO_PATHS[0];
+  }
+
   function markHoloActionUsed(action) {
     if (!action) return;
     const used = readUsedActions();
@@ -1504,7 +1556,7 @@
     try { localStorage.setItem(holoActionStorageKey(), JSON.stringify(used.slice(-HOLO_ACTIONS.length))); } catch (error) { /* private mode */ }
   }
 
-  function threeDVideoPrompt(profile, action) {
+  function threeDVideoPrompt(profile, action, path) {
     const character = String((profile && profile.description) || char().name || '原创 IP').slice(0, 120);
     const motion = action || selectedHoloAction || HOLO_ACTIONS[0];
     return [
@@ -1512,9 +1564,11 @@
       '把首帧中的角色做成高质量 3D 卡通动画短片：圆润立体的体积感，柔软哑光或毛绒材质，细腻高光和柔和中性光，轻微景深，像精致 3D 动画电影角色。',
       '角色必须保持首帧的脸型、五官、配色、服装和完整解剖结构，不换角色、不变形。头部、四肢和尾巴的数量、长度和连接方式必须始终正确；尾巴不能断裂、分叉、穿模或变成额外肢体。',
       `【本片唯一动作】${motion.prompt}。这是这一条视频唯一的主要动作，必须清楚、完整地做出来。`,
-      '绝对不要只站在原地呼吸、眨眼或轻微晃动，也不要重复上一段的固定动作；要有明显的位移、转身、跳跃或舞蹈节奏。',
+      `【空间移动】${(path || HOLO_PATHS[0]).prompt}。角色必须在画面里持续走动，不能固定站在一个点超过一秒。`,
+      '【远近与 3D】必须通过真实的前后走动改变角色在画面中的大小：靠近镜头时适度变大（最大约画面高度 70%），走远时变小，产生透视、体积和景深。任何时刻头、脚、尾巴和全部肢体都必须完整在画面内，不能贴边、不能裁切；宁可小一点也不要超出画面。',
+      '绝对不要只站在原地呼吸、眨眼、轻微晃动或原地踏步，也不要重复上一段的固定动作；必须有明显的左右位移、前后远近变化、转身或舞蹈节奏。',
       '动作连续自然，最后回到接近首帧的姿势，适合循环播放。',
-      '镜头固定全景，留出左右走动空间，角色全身始终完整入镜，不推近、不裁切；动作中尽量保持正脸或侧脸可见，不要长时间背对镜头。',
+      '镜头固定全景，留出左右走动空间，角色全身始终完整入镜，不推近、不裁切；靠近时与画面上下边缘都要留出空白。动作中尽量保持正脸或侧脸可见，不要长时间背对镜头。',
       '【背景要求】纯白色 #FFFFFF 无缝背景，绝对不要场景、地面、接触阴影、渐变、纹理、光斑、道具、文字、logo、水印、气泡、符号或第二个角色。',
       '画面中只出现这一个角色，不要切成多格。',
     ].join('');
@@ -1562,6 +1616,7 @@
     livePublishing = true;
     const token = liveGenerationToken;
     const holoAction = pickHoloAction();
+    const holoPath = pickHoloPath();
     els.liveConfirmBtn.disabled = true;
     els.liveRetryBtn.disabled = true;
     els.liveOutputTitle.textContent = 'IP 已确认，正在生成 3D 全息短片';
@@ -1588,9 +1643,9 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: threeDVideoPrompt(liveProfile, holoAction),
+          prompt: threeDVideoPrompt(liveProfile, holoAction, holoPath),
           firstFrame,
-          duration: 6,
+          duration: 8,
           resolution: '768P',
           ratio: '16:9',
         }),
@@ -1607,7 +1662,8 @@
       if (!fileResponse.ok) throw new Error('视频下载失败');
       const videoBlob = await fileResponse.blob();
       if (!videoBlob.size) throw new Error('视频文件为空');
-      const titleBase = String((liveProfile && liveProfile.description) || char().name || '我的 IP').slice(0, 34);
+      const titleBase = String((els.liveIpName && els.liveIpName.value) || '').trim();
+      if (!titleBase) throw new Error('请先给这个 IP 起一个名字');
       const title = `${titleBase} · 3D 全息短片`;
       const upload = await fetch(`/api/holographic/upload?title=${encodeURIComponent(title)}`, {
         method: 'POST',
@@ -1635,7 +1691,7 @@
       if (M && M.upsertCreation) {
         try {
           M.upsertCreation({
-            id: `voice-ip-${Date.now()}`,
+            id: `voice-ip-${state.sessionId || Date.now()}`,
             kind: 'ip',
             characterId: state.character,
             characterName: titleBase,
@@ -1644,6 +1700,7 @@
             ipImage: liveMainUrl,
             ipOriginal: liveMainUrl,
             tagline: '来自语音对话的 3D 全息 IP',
+            origin: 'voice-chat',
             createdAt: Date.now(),
           });
         } catch (error) { /* best effort */ }
@@ -1672,6 +1729,15 @@
   }
 
   function finalizeLiveDesign() {
+    const name = String((els.liveIpName && els.liveIpName.value) || '').trim();
+    if (!name) {
+      if (els.liveIpName) {
+        els.liveIpName.focus();
+        els.liveIpName.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      showToast('请先给这个 IP 起一个名字；名字只使用你输入的内容');
+      return;
+    }
     return publishToChamber();
   }
 
@@ -1781,6 +1847,17 @@
     else if (event.type.startsWith('voice.audio')) handleAudio(event);
     else if (event.type === 'voice.confirmation') {
       pendingLiveParams = event.params || null;
+      if (pendingLiveParams) {
+        if (els.liveOutput) {
+          els.liveOutput.hidden = false;
+          els.liveOutputTitle.textContent = '设定已整理好，等你确认开始';
+        }
+        renderLiveProfile(pendingLiveParams);
+        if (els.liveStartRow) els.liveStartRow.hidden = false;
+        els.liveOutput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (els.liveStartRow) {
+        els.liveStartRow.hidden = true;
+      }
       setStatus('等你确认', '可以就说“可以生成”；想改哪里，直接告诉它', state.micMuted ? '' : 'listening');
     }
     else if (event.type === 'voice.revision_confirmation') {
@@ -1996,6 +2073,15 @@
       }
     });
     if (els.restart) els.restart.addEventListener('click', restartConversation);
+    if (els.liveStartBtn) {
+      els.liveStartBtn.addEventListener('click', () => {
+        if (!pendingLiveParams || liveBusy) return;
+        const params = pendingLiveParams;
+        pendingLiveParams = null;
+        if (els.liveStartRow) els.liveStartRow.hidden = true;
+        startLiveGeneration(params, paramsToStudioUrl(params));
+      });
+    }
     els.liveRetryBtn.addEventListener('click', () => {
       if (!liveBusy && liveProfile) startLiveGeneration(liveProfile, liveStudioUrl, true);
     });

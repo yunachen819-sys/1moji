@@ -1,0 +1,8 @@
+/* 致一圆体 / Zhiyi Sans · traditional Chinese */
+@font-face {
+  font-family: 'Zhiyi Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./ZhiyiSans-Regular.ttf') format('truetype');
+}

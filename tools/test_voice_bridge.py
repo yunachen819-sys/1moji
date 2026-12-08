@@ -376,6 +376,15 @@ class FunctionCallTests(unittest.TestCase):
         self.session._align_pending_with_confirmation()
         self.assertIn("鲨鱼", self.session._pending_generation["params"]["description"])
 
+    def test_naming_ip_does_not_invalidate_preview_or_generate(self):
+        self._prepare_ip_preview()
+        self.session.send_text("它叫小鲨鱼")
+        self.assertIsNone(self.session.next_event(timeout=0.05))
+        self.assertTrue(self.session._ip_previewed)
+        self.assertFalse(self.session._revision_pending)
+        self.session.send_text("确认就用这个")
+        self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.final_confirmation")
+
     def test_candidate_selection_does_not_invalidate_ip_preview(self):
         self._prepare_ip_preview()
         for text in ("第二个", "选第三个", "中间这个"):

@@ -107,6 +107,17 @@
     return packList;
   }
 
+  function englishMode() {
+    return Boolean(window.MojiI18n && window.MojiI18n.language === 'en');
+  }
+
+  function contentText(value, fallback) {
+    const text = String(value || '').trim();
+    if (!text) return fallback;
+    if (englishMode() && /[\u4e00-\u9fff]/.test(text)) return fallback;
+    return text;
+  }
+
   function startRecreate(entry) {
     if (!entry) return;
     const handoff = {
@@ -136,18 +147,24 @@
     });
 
     const totalItems = allItems.length;
-    els.count.textContent = packs.length ? `${packs.length} 套 · ${totalItems} 枚` : '还没有表情';
+    els.count.textContent = packs.length
+      ? (englishMode() ? `${packs.length} sets · ${totalItems} stickers` : `${packs.length} 套 · ${totalItems} 枚`)
+      : (englishMode() ? 'No stickers yet' : '还没有表情');
     els.downloadAll.hidden = totalItems === 0;
     els.empty.hidden = totalItems > 0;
 
     if (!packs.length || totalItems === 0) {
       els.items.innerHTML = '';
       if (entry.kind === 'ip') {
-        els.empty.querySelector('h3').textContent = '这个 IP 还没有表情包';
-        els.empty.querySelector('p').textContent = 'IP 形象已经保存好了。回到表情包生成页，用它生成第一套表情后，就会自动归到这个 IP 下面。';
+        els.empty.querySelector('h3').textContent = englishMode() ? 'No sticker packs for this IP' : '这个 IP 还没有表情包';
+        els.empty.querySelector('p').textContent = englishMode()
+          ? 'The IP is saved. Generate your first set with it in the studio and the set will appear here automatically.'
+          : 'IP 形象已经保存好了。回到表情包生成页，用它生成第一套表情后，就会自动归到这个 IP 下面。';
       } else {
-        els.empty.querySelector('h3').textContent = '这是一份旧版封面记录';
-        els.empty.querySelector('p').textContent = '它只保存了 IP 封面，没有逐枚表情的记录。之后新生成并保存的整套表情，会在这里完整展开。';
+        els.empty.querySelector('h3').textContent = englishMode() ? 'Legacy cover record' : '这是一份旧版封面记录';
+        els.empty.querySelector('p').textContent = englishMode()
+          ? 'Only the IP cover was saved for this record. New full sets will appear here once generated.'
+          : '它只保存了 IP 封面，没有逐枚表情的记录。之后新生成并保存的整套表情，会在这里完整展开。';
       }
       return;
     }
@@ -158,8 +175,8 @@
         <section class="detail-pack" style="--pack-index:${packIndex}">
           <div class="detail-pack-head">
             <div>
-              <h3>${escapeHtml(pack.title || `表情包 ${packIndex + 1}`)}</h3>
-              <span>${escapeHtml(pack.characterName || entry.characterName || '原创 IP')} · ${items.length} 枚 · ${pack.mode === 'dynamic' ? '动态' : '静态'}</span>
+              <h3 class="notranslate">${escapeHtml(pack.title || `表情包 ${packIndex + 1}`)}</h3>
+              <span>${escapeHtml(contentText(pack.characterName || entry.characterName, englishMode() ? 'My IP' : '原创 IP'))} · ${englishMode() ? `${items.length} stickers · ${pack.mode === 'dynamic' ? 'dynamic' : 'static'}` : `${items.length} 枚 · ${pack.mode === 'dynamic' ? '动态' : '静态'}`}</span>
             </div>
             <button class="mini-btn" type="button" data-pack-download="${packIndex}">下载这套</button>
           </div>
@@ -168,7 +185,7 @@
               <article class="detail-item" style="--item-index:${itemIndex}">
                 <div class="detail-item-art">${itemMedia(item, pack.mode)}</div>
                 <div class="detail-item-label">
-                  <span>${escapeHtml(item.label || `表情 ${itemIndex + 1}`)}</span>
+                  <span class="notranslate">${escapeHtml(item.label || `表情 ${itemIndex + 1}`)}</span>
                   <button class="mini-btn" type="button" data-item-download="${packIndex}:${itemIndex}" aria-label="下载${escapeHtml(item.label || '表情')}">下载</button>
                 </div>
               </article>`).join('')}
@@ -184,18 +201,24 @@
     els.cover.src = coverFor(entry);
     els.cover.hidden = false;
     els.video.hidden = true;
-    els.title.textContent = entry.characterName || entry.title || '我的 IP';
+    els.title.classList.add('notranslate');
+    els.title.textContent = entry.characterName || entry.title || (englishMode() ? 'My 3D IP' : '我的 3D IP');
     const total = packList.reduce((sum, pack) => sum + (Array.isArray(pack.items) ? pack.items.length : 0), 0);
-    els.meta.textContent = `${packList.length ? `${packList.length} 套表情 · ${total} 枚` : 'IP 形象已保存'} · ${timeAgo(entry.createdAt)}`;
-    els.description.textContent = entry.tagline || entry.custom || (packList.length
-      ? '这些表情包都来自同一个 IP 形象，已经按套整理在这里。'
-      : '这个 IP 已经收进我的创作，之后用它生成的每一套表情都会自动归到这里。');
+    els.meta.textContent = englishMode()
+      ? `${packList.length ? `${packList.length} sticker packs · ${total} stickers` : 'IP saved'} · ${timeAgo(entry.createdAt)}`
+      : `${packList.length ? `${packList.length} 套表情 · ${total} 枚` : 'IP 形象已保存'} · ${timeAgo(entry.createdAt)}`;
+    els.description.textContent = contentText(
+      entry.tagline || entry.custom,
+      englishMode()
+        ? 'A 3D IP created from a voice conversation.'
+        : (packList.length ? '这些表情包都来自同一个 IP 形象，已经按套整理在这里。' : '这个 IP 已经收进我的创作，之后用它生成的每一套表情都会自动归到这里。')
+    );
     els.download.textContent = '下载 IP 封面';
     els.original.hidden = true;
     els.remove.hidden = false;
     if (els.recreate) els.recreate.hidden = false;
     renderPackGroups(entry);
-    document.title = `${entry.characterName || '我的 IP'} · 全部表情 · 1moji`;
+    document.title = englishMode() ? 'My 3D IP · All stickers · 1moji' : `${entry.characterName || '我的 IP'} · 全部表情 · 1moji`;
   }
 
   function renderVideo(entry) {
@@ -204,9 +227,12 @@
     els.video.src = objectUrl;
     els.video.hidden = false;
     els.cover.hidden = true;
-    els.title.textContent = entry.title || '我的 AI 短片';
+    els.title.classList.add('notranslate');
+    els.title.textContent = entry.title || (englishMode() ? 'AI Clip' : '我的 AI 短片');
     els.meta.textContent = `${entry.characterName || '原创 IP'} · ${entry.duration ? `${entry.duration} 秒` : 'AI 短片'}${entry.resolution ? ` · ${entry.resolution}` : ''} · ${formatBytes(entry.size || entry.blob.size)}`;
-    els.description.textContent = '这是完整原版视频。预览不会压缩，只有点击压缩下载时才会重新压缩。';
+    els.description.textContent = englishMode()
+      ? 'This is the full original video. Preview is not compressed; compression only happens when you download the compressed version.'
+      : '这是完整原版视频。预览不会压缩，只有点击压缩下载时才会重新压缩。';
     els.download.textContent = '压缩下载';
     els.original.hidden = false;
     els.remove.hidden = false;
@@ -215,22 +241,22 @@
     els.count.textContent = '完整原版';
     els.items.innerHTML = '';
     els.empty.hidden = true;
-    document.title = `${entry.title || 'AI 短片'} · 1moji`;
+    document.title = englishMode() ? 'AI Clip · 1moji' : `${entry.title || 'AI 短片'} · 1moji`;
   }
 
   function renderMissing() {
     els.cover.src = DATA.characters.maodan.avatar;
-    els.title.textContent = '找不到这个 IP';
-    els.meta.textContent = '可能已经被删除，或这条记录不属于当前浏览器。';
-    els.description.textContent = '回到「我的创作」重新选择一个 IP 形象吧。';
+    els.title.textContent = englishMode() ? 'IP not found' : '找不到这个 IP';
+    els.meta.textContent = englishMode() ? 'It may have been deleted, or this record belongs to another browser.' : '可能已经被删除，或这条记录不属于当前浏览器。';
+    els.description.textContent = englishMode() ? 'Go back to My Creations and pick another IP.' : '回到「我的创作」重新选择一个 IP 形象吧。';
     els.download.hidden = true;
     els.downloadAll.hidden = true;
     els.original.hidden = true;
     els.remove.hidden = true;
     if (els.recreate) els.recreate.hidden = true;
     els.empty.hidden = false;
-    els.empty.querySelector('h3').textContent = '没有可展示的内容';
-    els.empty.querySelector('p').textContent = '返回我的创作，看看其它保存的 IP 形象。';
+    els.empty.querySelector('h3').textContent = englishMode() ? 'Nothing to show' : '没有可展示的内容';
+    els.empty.querySelector('p').textContent = englishMode() ? 'Return to My Creations to see other saved IPs.' : '返回我的创作，看看其它保存的 IP 形象。';
   }
 
   async function compressAndDownload() {
@@ -409,6 +435,7 @@
   }
   window.addEventListener('focus', refreshDetail);
   window.addEventListener('moji:auth-changed', refreshDetail);
+  document.addEventListener('moji:lang-changed', refreshDetail);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshDetail();
   });

@@ -10,17 +10,20 @@
   <link rel="apple-touch-icon" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/ZCOOLKuaiLe.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="assets/fonts/lemi/lemi.css?v=20261208-1">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261208-10">
-  <link rel="stylesheet" href="assets/css/chat.css?v=20261207-3">
+  <link rel="stylesheet" href="assets/fonts/allseto/allseto.css?v=20261208-1">
+  <link rel="stylesheet" href="assets/fonts/zhiyi/zhiyi.css?v=20261208-1">
+  <link rel="stylesheet" href="assets/fonts/agrave/agrave.css?v=20261208-1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261208-16">
+  <link rel="stylesheet" href="assets/css/chat.css?v=20261208-2">
   <link rel="stylesheet" href="assets/css/account.css?v=20261206-1">
-  <script src="assets/js/i18n-data.js?v=20261208-15" defer></script>
-  <script src="assets/js/i18n.js?v=20261208-10" defer></script>
+  <script src="assets/js/i18n-data.js?v=20261208-18" defer></script>
+  <script src="assets/js/i18n.js?v=20261208-15" defer></script>
 </head>
 <body data-page="chat">
   <a class="skip-link" href="#voiceConversation">跳到实时语音对话</a>
   <div class="app">
     <aside class="sidebar" aria-label="侧边导航">
-      <a class="brand" href="index.html" aria-label="1moji 首页"><span class="brand-mark" aria-hidden="true">1</span><span class="brand-word">moji<em>表情包制造所</em></span></a>
+      <a class="brand" href="index.html" aria-label="1moji 首页"><img class="brand-logo" src="assets/img/logo-chick.png" alt="" aria-hidden="true"><span class="brand-mark" aria-hidden="true">1</span><span class="brand-word">moji<em>表情包制造所</em></span></a>
       <div class="sidebar-kicker">MAKE SOMETHING CUTE</div>
       <nav class="nav" aria-label="主导航">
         <a class="nav-item" href="index.html"><span class="nav-icon tint-pink" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20H4v-8.8Z"/><path d="M9.5 20v-5.5h5V20"/></svg></span><span class="nav-text"><b>首页</b><small>作品集与灵感</small></span><span class="nav-arrow" aria-hidden="true">→</span></a>
@@ -35,7 +38,7 @@
 
     <main class="main chat-main">
       <header class="topbar">
-        <a class="mobile-brand" href="index.html" aria-label="1moji 首页"><span class="brand-mark" aria-hidden="true">1</span>moji</a>
+        <a class="mobile-brand" href="index.html" aria-label="1moji 首页"><img class="brand-logo" src="assets/img/logo-chick.png" alt="" aria-hidden="true"><span class="brand-mark" aria-hidden="true">1</span>moji</a>
         <div class="crumb"><span class="crumb-dot" aria-hidden="true"></span><span>首页</span><span class="slash">/</span><span class="current">实时对话</span><span class="en">FULL DUPLEX</span></div>
         <div class="topbar-right"><a class="studio-back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>回到首页</a></div>
       </header>
@@ -87,6 +90,11 @@
             <a class="live-output-link" id="liveStudioLink" href="studio.html">去完整生成页编辑</a>
           </header>
           <div class="live-output-profile" id="liveOutputProfile"></div>
+          <div class="live-ip-name" id="liveIpNameWrap" hidden>
+            <label for="liveIpName">给这个 IP 起个名字</label>
+            <input id="liveIpName" type="text" maxlength="24" autocomplete="off" placeholder="你说了算，不自动取名">
+            <span>名字只使用你输入的内容，AI 不会替你取名</span>
+          </div>
           <div class="live-candidates" id="liveCandidates" hidden>
             <div class="live-candidates-head"><b>选一个你最想要的 IP</b><span>直接说“第一个 / 第二个 / 第三个”，也可以点选</span></div>
             <div class="live-candidate-grid" id="liveCandidateGrid"></div>
@@ -104,6 +112,10 @@
               <b>从 3 个候选里选一个，再说说要不要微调</b>
               <p>直接说“第二个”“中间这个”，选中后会立刻更新。想改就说“耳朵圆一点”“换成粉色”，全部重来就说“重新生成三个”。确认后会把最终 IP 做成有立体感的 3D 全息短片，并直接投到全息舱。</p>
             </div>
+          </div>
+          <div class="live-start-row" id="liveStartRow" hidden>
+            <button class="btn btn--yellow" id="liveStartBtn" type="button">开始生成 3 个候选 IP</button>
+            <span>也可以直接说“开始生成”</span>
           </div>
           <div class="live-output-foot">
             <div class="live-output-progress" aria-hidden="true"><span id="liveProgressBar"></span></div>
@@ -126,6 +138,6 @@
   </section>
   <div class="voice-toast" id="voiceToast" hidden role="alert"></div>
   <noscript><p class="voice-noscript">语音对话需要开启 JavaScript。你仍然可以<a href="studio.html">直接生成表情包</a>。</p></noscript>
-  <script src="assets/js/data.js" defer></script><script src="assets/js/common.js?v=20261207-2" defer></script><script src="assets/js/chat.js?v=20261208-17" defer></script><script src="assets/js/account.js?v=20261207-1" defer></script><script src="assets/js/nav.js?v=20261130-2" defer></script>
+  <script src="assets/js/data.js" defer></script><script src="assets/js/common.js?v=20261207-2" defer></script><script src="assets/js/chat.js?v=20261208-25" defer></script><script src="assets/js/account.js?v=20261207-1" defer></script><script src="assets/js/nav.js?v=20261130-2" defer></script>
 </body>
 </html>
