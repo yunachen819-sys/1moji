@@ -1218,7 +1218,45 @@
       const config = await loadLiveImageConfig(true);
       if (!config.enabled) throw new Error('AI 生图服务未启用，请先检查 .env 中的生图 Key');
       const base = livePromptBase(params);
-      const results = await Promise.allSettled([0, 1, 2].map((index) => requestLiveImage(candidatePrompt(base, index))));
+      const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+      // 生图偶发超时很常见。每个候选最多尝试 3 次，且错开请求，
+      // 避免三个请求同时打到上游时只剩一两个成功。
+      const results = await Promise.allSettled([0, 1, 2].map(async (index) => {
+        let lastError = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          if (attempt > 0) {
+            setLiveProgress(45 + index * 10, `第 ${index + 1} 个候选正在重试…`);
+            await wait(450 * attempt + index * 180);
+          } else if (index > 0) {
+            await wait(index * 350);
+          }
+          try {
+            return await requestLiveImage(candidatePrompt(base, index));
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        throw lastError || new Error(`候选 ${index + 1} 生成失败`);
+      }));
+
+      // 首轮失败后再对缺口做一次串行补图，尽量保持三个候选完整。
+      for (const index of [0, 1, 2]) {
+        if (results[index].status === 'fulfilled') continue;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          await wait(700 + attempt * 900);
+          if (token !== liveGenerationToken) return;
+          setLiveProgress(70 + index * 8, `正在补齐第 ${index + 1} 个候选…`);
+          try {
+            results[index] = {
+              status: 'fulfilled',
+              value: await requestLiveImage(`${candidatePrompt(base, index)}。简化构图，只保留一个完整角色，不要裁切。`),
+            };
+            break;
+          } catch (error) {
+            if (attempt === 1) results[index] = { status: 'rejected', reason: error };
+          }
+        }
+      }
       if (token !== liveGenerationToken) return;
       liveCandidates = await Promise.all(results
         .filter((result) => result.status === 'fulfilled')

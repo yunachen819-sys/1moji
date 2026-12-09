@@ -1421,7 +1421,7 @@
     confirmAiIpCandidate();
   }
 
-  async function generateAiIpCandidates({ reference = '', refine = '', fillMissing = false } = {}) {
+  async function generateAiIpCandidates({ reference = '', refine = '', fillMissing = false, autoFill = false } = {}) {
     if (isBusy()) return;
     if (!imageState.config || !imageState.config.enabled) {
       toast('AI 生图服务没连上，先用本地演示形象');
@@ -1498,8 +1498,16 @@
     updateStepUi();
     const missing = 3 - ipAiState.candidates.length;
     toast(missing
-      ? `目前已有 ${ipAiState.candidates.length} 个方案，可点击“补生成缺少的 ${missing} 个”，不会重做已成功的图片`
+      ? `目前已有 ${ipAiState.candidates.length} 个方案，系统正在自动补齐缺少的 ${missing} 个`
       : '3 个形象方案已齐，点击任一方案直接使用，或一键保留 3 个');
+    if (missing && !autoFill) {
+      // 少图通常是单次生图超时；自动补一次，不再要求用户手动点“补生成”。
+      window.setTimeout(() => {
+        if (!ipAiState.busy && ipAiState.candidates.length < 3) {
+          generateAiIpCandidates({ fillMissing: true, autoFill: true });
+        }
+      }, 280);
+    }
     if (els.ipAiCandidates) els.ipAiCandidates.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
