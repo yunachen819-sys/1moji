@@ -118,6 +118,7 @@
     micMuted: false,
     switching: false,
     sendingText: false,
+    waitingTextReply: false,
     textOnly: false,
   };
 
@@ -334,9 +335,10 @@
     els.micButton.setAttribute('aria-label', !open ? '开始语音对话' : (state.micMuted ? '打开麦克风' : '关闭麦克风'));
     els.commit.disabled = !open || connecting;
     if (els.restart) els.restart.disabled = connecting || state.sendingText || !state.config || !state.config.enabled;
-    els.sendText.disabled = state.sendingText || !els.textInput.value.trim() || Boolean(handoffUrl);
-    els.sendTextLabel.textContent = state.sendingText ? '发送中' : '发送';
-    els.textComposer.setAttribute('aria-busy', String(state.sendingText));
+    els.sendText.disabled = state.sendingText || state.waitingTextReply || !els.textInput.value.trim() || Boolean(handoffUrl);
+    els.sendTextLabel.textContent = state.sendingText ? '发送中' : (state.waitingTextReply ? '回复中' : '发送');
+    els.textInput.readOnly = state.waitingTextReply;
+    els.textComposer.setAttribute('aria-busy', String(state.sendingText || state.waitingTextReply));
     $$('.character-option', els.picker).forEach((button) => { button.disabled = state.switching || state.sendingText; });
   }
 
@@ -638,7 +640,7 @@
 
   async function sendTextMessage(event) {
     event.preventDefault();
-    if (state.sendingText || handoffUrl) return;
+    if (state.sendingText || state.waitingTextReply || handoffUrl) return;
     const text = els.textInput.value.trim();
     if (!text) {
       els.textInput.focus();
@@ -675,12 +677,14 @@
         stopPlayback();
       }
       currentUserMessage = null;
+      state.waitingTextReply = true;
       await postJSON('/text', { session_id: sessionId, text });
       updateMessage(message, text, false);
       if (state.sessionId === sessionId && !handoffUrl && (els.voiceStatus.textContent === '正在发送文字…' || els.voiceStatus.textContent === 'Sending text…')) {
         setStatus('正在思考你的灵感…', '也可以通过麦克风继续补充', 'connecting');
       }
     } catch (error) {
+      state.waitingTextReply = false;
       updateMessage(message, `${text}\n\n（发送失败，请检查连接后重试）`, false);
       els.textInput.value = text;
       resizeTextInput();
@@ -854,6 +858,11 @@
       else if (currentAssistantMessage) updateMessage(currentAssistantMessage, currentAssistantMessage.paragraph.textContent || '我在听。', false);
       const completedText = text || (currentAssistantMessage && currentAssistantMessage.paragraph.textContent) || '';
       currentAssistantMessage = null;
+      if (state.waitingTextReply) {
+        state.waitingTextReply = false;
+        if (!pendingLiveParams && !liveBusy) setStatus('可以继续输入', '也可以点麦克风切换回语音', '');
+        setControls();
+      }
     }
   }
 
@@ -1870,6 +1879,8 @@
     else if (event.type === 'voice.finalize') handleFinalize(event);
     else if (event.type === 'voice.generate') handleGenerate(event);
     else if (event.type === 'voice.error') {
+      state.waitingTextReply = false;
+      setControls();
       showToast(event.message || '语音连接出现问题，请重新连接。', 7000);
       if (event.fatal === false) {
         setStatus('再补充一点就好', event.message || '换个说法再描述一次', state.micMuted ? '' : 'listening');

@@ -27,6 +27,7 @@
     savedPanel: $("#savedPanel"),
     historyPanel: $("#historyPanel"),
     savedCount: $("#savedCount"),
+    storageStatus: $("#creationStorageStatus"),
     historyCount: $("#historyCount"),
     savedBadge: $("#savedBadge"),
     historyBadge: $("#historyBadge"),
@@ -40,6 +41,19 @@
     quickPacks: $("#ipQuickPacks"),
     quickRecreate: $("#ipQuickRecreate"),
   };
+
+  function updateStorageStatus() {
+    if (!els.storageStatus || !M.databaseStatus) return;
+    const status = M.databaseStatus();
+    const english = window.MojiI18n && window.MojiI18n.language === 'en';
+    if (!status.account) {
+      els.storageStatus.textContent = english ? 'Guest mode · current session only' : '游客模式 · 仅保留在当前会话';
+    } else if (status.online) {
+      els.storageStatus.textContent = english ? 'Account database · synced' : '账号数据库 · 已同步';
+    } else {
+      els.storageStatus.textContent = english ? 'Offline copy · waiting to sync' : '本机暂存 · 等待同步到账号数据库';
+    }
+  }
 
   function safeName(value) {
     return String(value || "1moji").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 70);
@@ -151,7 +165,7 @@
         packs.push(dynamic);
       }
       extraVideos.forEach((video) => {
-        const url = video.blob ? URL.createObjectURL(video.blob) : '';
+        const url = video.blob ? URL.createObjectURL(video.blob) : (video.videoUrl || video.objectUrl || '');
         if (url) state.inlineUrls.push(url);
         const combo = video.combo || {};
         dynamic.items.push({
@@ -441,7 +455,7 @@
         packs.push(dynamic);
       }
       extraVideos.forEach((video) => {
-        const url = video.blob ? URL.createObjectURL(video.blob) : '';
+        const url = video.blob ? URL.createObjectURL(video.blob) : (video.videoUrl || video.objectUrl || '');
         if (url) state.quickUrls.push(url);
         const combo = video.combo || {};
         dynamic.items.push({
@@ -573,7 +587,7 @@
     button.textContent = "正在压缩…";
     try {
       const filename = `1moji-${safeName(record.characterName)}-${safeName(record.id)}-压缩.mp4`;
-      const result = await M.compressVideo(record.blob, filename);
+      const result = await M.compressVideo(await M.videoBlob(record), filename);
       M.downloadBlob(result.blob, filename);
       M.toast(`下载前压缩完成：${formatBytes(result.originalSize)} → ${formatBytes(result.compressedSize)}，原版仍保留`);
     } catch (error) {
@@ -643,8 +657,12 @@
     if (original) {
       const record = state.videos.find((item) => item.id === original.dataset.downloadVideoOriginal);
       if (record) {
-        M.downloadBlob(record.blob, `1moji-${safeName(record.characterName)}-${safeName(record.id)}-原版.mp4`);
-        M.toast("已开始下载完整原版，未经过压缩");
+        try {
+          M.downloadBlob(await M.videoBlob(record), `1moji-${safeName(record.characterName)}-${safeName(record.id)}-原版.mp4`);
+          M.toast("已开始下载完整原版，未经过压缩");
+        } catch (error) {
+          M.toast(`原版下载失败：${error.message || error}`);
+        }
       }
       return;
     }
@@ -702,8 +720,11 @@
     if (event.key && event.key.indexOf("moji.") === 0) render();
   });
   window.addEventListener("moji:videos-changed", render);
-  window.addEventListener("moji:auth-changed", () => render());
-  document.addEventListener("moji:lang-changed", () => render());
+  window.addEventListener("moji:creations-synced", () => { render(); updateStorageStatus(); });
+  window.addEventListener("moji:database-saved", updateStorageStatus);
+  window.addEventListener("moji:database-error", updateStorageStatus);
+  window.addEventListener("moji:auth-changed", () => { render(); updateStorageStatus(); });
+  document.addEventListener("moji:lang-changed", () => { render(); updateStorageStatus(); });
   window.addEventListener("focus", () => render());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) render();
@@ -714,4 +735,5 @@
   window.addEventListener("pagehide", revokeVideoUrls);
 
   render();
+  updateStorageStatus();
 })();

@@ -39,6 +39,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
 import content as content_module
+import creations_store
 import ip_description
 import voice_bridge
 
@@ -215,6 +216,7 @@ class MojiServer(ThreadingHTTPServer):
         self.auth_db_path = auth_db_path or os.path.join(ROOT, "data", "moji.db")
         self.auth = auth.AuthStore(self.auth_db_path, iterations=auth_iterations)
         self.content = content_module.ContentStore(self.auth_db_path)
+        self.creations = creations_store.CreationStore(self.auth_db_path)
         self.auth_rate = {}
         self.auth_rate_lock = threading.Lock()
         self.video_provider = env("VIDEO_PROVIDER", DEFAULTS["VIDEO_PROVIDER"]).strip().lower()
@@ -271,6 +273,8 @@ class MojiServer(ThreadingHTTPServer):
             model=env("DOUBAO_VOICE_MODEL", voice_bridge.DEFAULT_MODEL),
             voice=env("DOUBAO_VOICE_ID", voice_bridge.DEFAULT_VOICE),
             ws_url=env("DOUBAO_VOICE_WS_URL", voice_bridge.DEFAULT_WS_URL),
+            text_completion=self.create_chat_completion if self.text_enabled else None,
+            text_model=self.text_model,
         )
 
     def server_close(self):
@@ -643,6 +647,11 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/api/auth/"):
             self.handle_auth_post(path)
             return
+        if path == "/api/creation-objects" and not self.handle_creation_object_upload():
+            return
+        if path.startswith("/api/creations") or path.startswith("/api/creation-history"):
+            self.handle_creations_post(path)
+            return
         if path == "/api/video/generate":
             self.handle_generate()
             return
@@ -730,6 +739,142 @@ class Handler(SimpleHTTPRequestHandler):
         except voice_bridge.VoiceError as exc:
             self.fail(exc.status, exc.code, exc.message)
             return False
+
+    # ---- 登录用户的作品数据库 / 本地对象存储 ----
+
+    def _creation_user(self, require_json=False):
+        if not self._require_auth_request(require_json=require_json):
+            return None
+        try:
+            user = self.server.auth.user_for_session(self._auth_session_token())
+        except sqlite3.Error:
+            self.fail(503, "database_unavailable", "作品数据库暂时不可用，请稍后重试")
+            return None
+        if not user:
+            self.fail(401, "auth_required", "登录后可把创作保存到账号数据库")
+            return None
+        return user
+
+    def handle_creation_object_upload(self):
+        user = self._creation_user(require_json=False)
+        if not user:
+            return True
+        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            self.fail(400, "empty_object", "请选择要上传的文件")
+            return True
+        if length > 200 * 1024 * 1024:
+            self.fail(413, "object_too_large", "单个文件不能超过 200MB")
+            return True
+        try:
+            data = self.rfile.read(length)
+            if len(data) != length:
+                raise auth.AuthError(400, "incomplete_object", "文件上传不完整，请重试")
+            obj = self.server.creations.put_object(user["id"], data, content_type)
+            self.send_json(201, {"ok": True, "object": obj})
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except sqlite3.Error:
+            self.fail(503, "database_unavailable", "文件索引暂时无法写入，请稍后重试")
+        return True
+
+    def handle_creation_object_get(self, object_id):
+        user = self._creation_user()
+        if not user:
+            return
+        try:
+            obj = self.server.creations.get_object(user["id"], object_id)
+            size = obj["size"]
+            start, end = 0, size - 1
+            partial = False
+            range_header = self.headers.get("Range", "")
+            match = re.fullmatch(r"bytes=(\d+)-(\d*)", range_header)
+            if match:
+                start = int(match.group(1))
+                end = min(size - 1, int(match.group(2)) if match.group(2) else size - 1)
+                if start >= size or end < start:
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                partial = True
+            self.send_response(206 if partial else 200)
+            self.send_header("Content-Type", obj["contentType"])
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            if partial:
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            self.end_headers()
+            with open(obj["path"], "rb") as handle:
+                handle.seek(start)
+                remaining = end - start + 1
+                while remaining:
+                    chunk = handle.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except (OSError, sqlite3.Error):
+            self.fail(503, "object_unavailable", "文件暂时无法读取，请稍后重试")
+
+    def handle_creations_get(self, path, query):
+        user = self._creation_user()
+        if not user:
+            return
+        try:
+            store = self.server.creations
+            if path == "/api/creations":
+                self.send_json(200, {"ok": True, "records": store.list_creations(user["id"]), "stats": store.stats(user["id"])})
+            elif path == "/api/creation-history":
+                self.send_json(200, {"ok": True, "history": store.list_history(user["id"])})
+            else:
+                self.fail(404, "not_found", "作品接口不存在")
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except sqlite3.Error:
+            self.fail(503, "database_unavailable", "作品数据库暂时不可用，请稍后重试")
+
+    def handle_creations_post(self, path):
+        user = self._creation_user(require_json=True)
+        if not user:
+            return
+        try:
+            payload = self.read_json(max_bytes=2 * 1024 * 1024, too_large_message="作品记录过大，请先上传文件再保存记录")
+            if not isinstance(payload, dict):
+                raise auth.AuthError(400, "invalid_request", "作品请求内容不完整")
+            store = self.server.creations
+            if path == "/api/creations/save":
+                record = store.upsert_creation(user["id"], payload.get("record"))
+                self.send_json(200, {"ok": True, "record": record})
+            elif path == "/api/creations/delete":
+                removed = store.delete_creation(user["id"], payload.get("id"))
+                self.send_json(200, {"ok": True, "removed": removed})
+            elif path == "/api/creations/clear":
+                self.send_json(200, {"ok": True, "removed": store.clear_creations(user["id"])})
+            elif path == "/api/creation-history/view":
+                store.add_history(user["id"], payload.get("id"))
+                self.send_json(200, {"ok": True, "history": store.list_history(user["id"])})
+            elif path == "/api/creation-history/clear":
+                store.clear_history(user["id"])
+                self.send_json(200, {"ok": True})
+            else:
+                self.fail(404, "not_found", "作品接口不存在")
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except ValueError as exc:
+            self.fail(400, "invalid_request", str(exc))
+        except sqlite3.Error:
+            self.fail(503, "database_unavailable", "作品数据库暂时不可用，请稍后重试")
 
     # ---- 本地账号 / 会话 ----
 
@@ -1053,6 +1198,14 @@ class Handler(SimpleHTTPRequestHandler):
         asset_match = re.fullmatch(r"/api/content/assets/([a-f0-9]{32})", path)
         if asset_match:
             self.serve_content_asset(asset_match.group(1))
+            return
+
+        if path in ("/api/creations", "/api/creation-history"):
+            self.handle_creations_get(path, query)
+            return
+        object_match = re.fullmatch(r"/api/creation-objects/([a-f0-9]{32})", path)
+        if object_match:
+            self.handle_creation_object_get(object_match.group(1))
             return
 
         if path.startswith("/api/admin/"):

@@ -12,12 +12,12 @@ RUN sed -i 's|http://deb.debian.org|https://mirrors.tencentyun.com|g' /etc/apt/s
 
 WORKDIR /app
 
-COPY --chown=app:app server.py auth.py content.py ip_description.py voice_bridge.py admin.py ./
+COPY --chown=app:app server.py auth.py content.py creations_store.py ip_description.py voice_bridge.py admin.py ./
 COPY --chown=app:app *.html ./
 COPY --chown=app:app assets ./assets
 COPY --chown=app:app holographic ./holographic
 
-RUN mkdir -p /app/data /app/runtime/holographic \
+RUN mkdir -p /app/data/objects /app/runtime/holographic \
     && chown -R app:app /app/data /app/runtime
 
 USER app

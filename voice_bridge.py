@@ -19,6 +19,7 @@ import selectors
 import socket
 import ssl
 import struct
+import sys
 import threading
 import time
 import urllib.parse
@@ -697,6 +698,9 @@ class VoiceSession:
         self._last_completed_item_id = ""
         self._revision_pending = False
         self._revision_feedback = ""
+        self._text_history = []
+        self._text_reply_busy = False
+        self._handling_text_tools = False
 
     @property
     def closed(self):
@@ -994,6 +998,8 @@ class VoiceSession:
         self._user_turn += 1
         self._recent_user_texts.append(text[:1000])
         self._recent_user_texts = self._recent_user_texts[-12:]
+        self._text_history.append({"role": "user", "content": text[:1000]})
+        self._text_history = self._text_history[-20:]
         explicit = self._is_explicit_generation_request(text)
         if self._ip_previewed:
             # Switching between the three visual candidates is not a design
@@ -1076,6 +1082,14 @@ class VoiceSession:
         text = text.strip()
         if len(text) > MAX_TEXT_LENGTH:
             raise VoiceError(400, "text_too_long", "单条文字最多 %d 字" % MAX_TEXT_LENGTH)
+        if self.manager.text_completion:
+            with self._lock:
+                if self._text_reply_busy:
+                    raise VoiceError(409, "text_reply_busy", "上一条文字还在回复，请稍等一下")
+                self._text_reply_busy = True
+            self._note_user_text(text)
+            threading.Thread(target=self._reply_to_text, name="voice-text-reply", daemon=True).start()
+            return
         self.send_event({
             "type": "conversation.item.create",
             "items": [{
@@ -1085,12 +1099,71 @@ class VoiceSession:
                 "content": [{"type": "input_text", "text": text}],
             }],
         })
+        self.send_event({"type": "input_audio_buffer.commit"})
         self._note_user_text(text)
+
+    def _reply_to_text(self):
+        """文字专用的一问一答，复用相同人设、工具和确认状态机。"""
+        try:
+            response = self.manager.text_completion({
+                "model": self.manager.text_model,
+                "messages": [
+                    {"role": "system", "content": CHARACTER_PROMPTS[self.character]},
+                    *self._text_history[-20:],
+                ],
+                "tools": [{
+                    "type": "function",
+                    "function": {
+                        "name": tool["name"],
+                        "description": tool["description"],
+                        "parameters": tool["parameters"],
+                    },
+                } for tool in (GENERATE_IP_TOOL, CONFIRM_IP_TOOL)],
+                "tool_choice": "auto",
+                "temperature": 0.5,
+                "max_tokens": 500,
+                "stream": False,
+            })
+            message = response["choices"][0]["message"]
+            tool_calls = message.get("tool_calls") or []
+            if tool_calls:
+                self._handling_text_tools = True
+                try:
+                    self._function_calls({"items": [{
+                        "call_id": call.get("id"),
+                        "name": (call.get("function") or {}).get("name"),
+                        "arguments": (call.get("function") or {}).get("arguments") or {},
+                    } for call in tool_calls]})
+                finally:
+                    self._handling_text_tools = False
+                if self._pending_generation:
+                    description = self._pending_generation["params"].get("description") or "你描述的形象"
+                    answer = "我记下了：%s。现在生成 3 个候选 IP 形象吗？" % description
+                else:
+                    answer = "好的，我记下了。"
+            else:
+                answer = str(message.get("content") or "").strip()
+            if answer:
+                self._text_history.append({"role": "assistant", "content": answer})
+                self._text_history = self._text_history[-20:]
+                self.handle_upstream_event({"type": "response.output_text.done", "text": answer})
+            elif not self._generation_completed:
+                raise VoiceError(502, "empty_text_reply", "这一轮没有收到文字回复，请再发一次")
+        except VoiceError as exc:
+            self._emit({"type": "voice.error", "message": exc.message, "fatal": False})
+        except Exception as exc:
+            sys.stderr.write("[1moji] 文字回复异常类型：%s\n" % exc.__class__.__name__)
+            self._emit({"type": "voice.error", "message": "文字回复暂时失败，请再发一次；语音对话仍可继续使用", "fatal": False})
+        finally:
+            with self._lock:
+                self._text_reply_busy = False
 
     def cancel(self):
         self.send_event({"type": "response.cancel"})
 
     def _tool_result(self, call_id, result):
+        if self._handling_text_tools:
+            return
         self.send_event({
             "type": "conversation.item.create",
             "items": [{
@@ -1266,6 +1339,9 @@ class VoiceSession:
             payload = self._audio_event("voice.text", event)
             payload.update({"phase": "done", "text": _event_text(event, "text", "delta")})
             self._last_assistant_text = payload["text"] or self._last_assistant_text
+            if not self._text_reply_busy and payload["text"]:
+                self._text_history.append({"role": "assistant", "content": payload["text"]})
+                self._text_history = self._text_history[-20:]
             self._align_pending_with_confirmation()
             if self._pending_generation and self._assistant_asks_generation():
                 self._generation_confirm_pending = True
@@ -1344,7 +1420,7 @@ class VoiceManager:
     def __init__(
         self, api_key="", enabled=True, model=DEFAULT_MODEL, voice=DEFAULT_VOICE,
         ws_url=DEFAULT_WS_URL, transport_factory=None, session_ttl=30 * 60,
-        cleanup_interval=60, max_sessions=32,
+        cleanup_interval=60, max_sessions=32, text_completion=None, text_model="",
     ):
         self.api_key = api_key or ""
         self.api_allowed = bool(enabled)
@@ -1355,6 +1431,8 @@ class VoiceManager:
         self.session_ttl = session_ttl
         self.cleanup_interval = cleanup_interval
         self.max_sessions = max_sessions
+        self.text_completion = text_completion
+        self.text_model = text_model
         self._sessions = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()

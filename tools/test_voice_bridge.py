@@ -773,7 +773,7 @@ class AudioValidationTests(unittest.TestCase):
 
     def test_text_message_protocol_and_validation(self):
         self.manager.send_text(self.session.id, "  做一个戴墨镜的番茄  ")
-        self.assertEqual(len(self.transport.sent), 1)
+        self.assertEqual(len(self.transport.sent), 2)
         event = self.transport.sent[0]
         self.assertEqual(event["type"], "conversation.item.create")
         item = event["items"][0]
@@ -783,11 +783,12 @@ class AudioValidationTests(unittest.TestCase):
             "type": "input_text", "text": "做一个戴墨镜的番茄",
         }])
         self.assertTrue(item["id"])
+        self.assertEqual(self.transport.sent[1], {"type": "input_audio_buffer.commit"})
         for text in (None, "", "   ", "字" * (voice_bridge.MAX_TEXT_LENGTH + 1)):
             with self.subTest(text=str(text)[:20]):
                 with self.assertRaises(voice_bridge.VoiceError):
                     self.manager.send_text(self.session.id, text)
-        self.assertEqual(len(self.transport.sent), 1)
+        self.assertEqual(len(self.transport.sent), 2)
 
     def test_invalid_audio_is_rejected_before_upstream_send(self):
         invalid = [
@@ -801,6 +802,59 @@ class AudioValidationTests(unittest.TestCase):
             with self.subTest(audio=str(audio)[:30]):
                 with self.assertRaises(voice_bridge.VoiceError):
                     self.manager.append_audio(self.session.id, audio)
+        self.assertEqual(self.transport.sent, [])
+
+
+class TextReplyTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+
+        def complete(payload):
+            self.calls.append(payload)
+            if len(self.calls) == 1:
+                return {"choices": [{"message": {"content": "你想做一只什么样的小猫？"}}]}
+            return {"choices": [{"message": {"content": "现在生成 3 个候选 IP 形象吗？"}}]}
+
+        self.manager = voice_bridge.VoiceManager(
+            api_key="unit-test-secret", enabled=True, cleanup_interval=3600,
+            text_completion=complete, text_model="text-test",
+        )
+        self.transport = FakeTransport()
+        self.session = voice_bridge.VoiceSession("text-session", "maodan", self.manager)
+        self.session._transport = self.transport
+
+    def tearDown(self):
+        self.session.close(notify_upstream=False)
+        self.manager.close()
+
+    def test_manual_text_gets_one_answer_and_nested_tool_schema(self):
+        self.session.send_text("你好")
+        event = self.session.next_event(timeout=2)
+        self.assertEqual(event["type"], "voice.text")
+        self.assertEqual(event["text"], "你想做一只什么样的小猫？")
+        self.assertEqual(self.calls[0]["model"], "text-test")
+        self.assertEqual(self.calls[0]["messages"][-1]["content"], "你好")
+        self.assertEqual(self.calls[0]["tools"][0]["function"]["name"], "generate_ip")
+        self.assertEqual(self.transport.sent, [])
+
+    def test_tool_call_enters_existing_confirmation_state(self):
+        def complete(payload):
+            return {"choices": [{"message": {"tool_calls": [{
+                "id": "text-tool-1", "type": "function",
+                "function": {"name": "generate_ip", "arguments": json.dumps({
+                    "description": "蓝色圆滚小水獭", "styles": ["hand"],
+                    "personalities": ["soft"], "entity": "animal",
+                }, ensure_ascii=False)},
+            }]}}]}
+
+        self.manager.text_completion = complete
+        self.session.send_text("做一只蓝色小水獭")
+        self.assertEqual(self.session.next_event(timeout=2)["type"], "voice.confirmation")
+        event = self.session.next_event(timeout=2)
+        self.assertEqual(event["type"], "voice.text")
+        self.assertIn("现在生成", event["text"])
+        self.assertTrue(self.session._generation_confirm_pending)
+        self.assertTrue(self.session._pending_generation)
         self.assertEqual(self.transport.sent, [])
 
 

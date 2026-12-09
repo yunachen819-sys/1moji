@@ -223,13 +223,13 @@
 
   function renderVideo(entry) {
     record = entry;
-    objectUrl = URL.createObjectURL(entry.blob);
+    objectUrl = entry.blob ? URL.createObjectURL(entry.blob) : (entry.videoUrl || entry.objectUrl || '');
     els.video.src = objectUrl;
     els.video.hidden = false;
     els.cover.hidden = true;
     els.title.classList.add('notranslate');
     els.title.textContent = entry.title || (englishMode() ? 'AI Clip' : '我的 AI 短片');
-    els.meta.textContent = `${entry.characterName || '原创 IP'} · ${entry.duration ? `${entry.duration} 秒` : 'AI 短片'}${entry.resolution ? ` · ${entry.resolution}` : ''} · ${formatBytes(entry.size || entry.blob.size)}`;
+    els.meta.textContent = `${entry.characterName || '原创 IP'} · ${entry.duration ? `${entry.duration} 秒` : 'AI 短片'}${entry.resolution ? ` · ${entry.resolution}` : ''} · ${formatBytes(entry.size || (entry.blob && entry.blob.size))}`;
     els.description.textContent = englishMode()
       ? 'This is the full original video. Preview is not compressed; compression only happens when you download the compressed version.'
       : '这是完整原版视频。预览不会压缩，只有点击压缩下载时才会重新压缩。';
@@ -260,13 +260,14 @@
   }
 
   async function compressAndDownload() {
-    if (!record || !record.blob) return;
+    if (!record) return;
     const old = els.download.textContent;
     els.download.disabled = true;
     els.download.textContent = '正在压缩…';
     try {
+      const blob = await M.videoBlob(record);
       const filename = `1moji-${safeName(record.characterName)}-${safeName(record.id)}-压缩.mp4`;
-      const result = await M.compressVideo(record.blob, filename);
+      const result = await M.compressVideo(blob, filename);
       M.downloadBlob(result.blob, filename);
       M.toast(`压缩完成：${formatBytes(result.originalSize)} → ${formatBytes(result.compressedSize)}`);
     } catch (error) {
@@ -290,10 +291,15 @@
     }
   });
 
-  els.original.addEventListener('click', () => {
-    if (!record || !record.blob) return;
-    M.downloadBlob(record.blob, `1moji-${safeName(record.characterName)}-${safeName(record.id)}-原版.mp4`);
-    M.toast('完整原版已开始下载');
+  els.original.addEventListener('click', async () => {
+    if (!record) return;
+    try {
+      const blob = await M.videoBlob(record);
+      M.downloadBlob(blob, `1moji-${safeName(record.characterName)}-${safeName(record.id)}-原版.mp4`);
+      M.toast('完整原版已开始下载');
+    } catch (error) {
+      M.toast(`原版下载失败：${error.message || error}`);
+    }
   });
 
   function downloadItems(items, prefix = '') {
@@ -436,6 +442,7 @@
   window.addEventListener('focus', refreshDetail);
   window.addEventListener('moji:auth-changed', refreshDetail);
   document.addEventListener('moji:lang-changed', refreshDetail);
+  window.addEventListener('moji:creations-synced', refreshDetail);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshDetail();
   });

@@ -14071,6 +14071,18 @@ html[lang="zh-CN"] .crumb .en,
 html[lang="zh-HK"] .crumb .en { display: none; }
 
 /* hand-drawn chick site logo */
+.creation-storage-status {
+  display: inline-flex;
+  width: fit-content;
+  margin: 8px 0 0;
+  padding: 4px 9px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 999px;
+  color: var(--muted);
+  background: rgba(255, 253, 247, .58);
+  font-family: var(--font-hand);
+  font-size: 8px;
+}
 .brand-logo {
   width: 38px;
   height: 38px;

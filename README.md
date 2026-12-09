@@ -173,7 +173,7 @@ Quick Tunnel 不需要 Cloudflare 账号，但地址是随机临时的，没有�
 
 ## AI 语音对话（Seeduplex）
 
-`chat.html` 支持小毛蛋、马咩猪、土豆地雷三个现有人设，界面采用「上方 IP 状态区 + 下方最近两轮纯文本实时字幕」，不使用传统聊天气泡。浏览器采集 16kHz PCM，后端通过 WebSocket 连接豆包实时语音模型 3.0，前端用 SSE 接收识别文本、回复文本和 24kHz PCM 音频。底部输入框支持手动文字对话，Enter 发送、Shift+Enter 换行，文字通过 `conversation.item.create` 与语音共用会话，纯文字模式不会主动打开麦克风。模型调用 `generate_ip` 后先进入待确认状态并复述设定；用户随后明确确认，系统只会在当前对话页生成 1 个 IP 主形象，不生成表情包。用户不满意可继续语音修改并重新生成。用户表示满意后，系统会再次询问是否最终采用；第二次确认后调用 `confirm_ip`，带着已确认的主形象进入 `studio.html`，在那里选择形式并生成整套表情。面板中保留「去完整生成页编辑」入口。
+`chat.html` 支持小毛蛋、马咩猪、土豆地雷三个现有人设，界面采用「上方 IP 状态区 + 下方最近两轮纯文本实时字幕」，不使用传统聊天气泡。浏览器采集 16kHz PCM，后端通过 WebSocket 连接豆包实时语音模型 3.0，前端用 SSE 接收识别文本、回复文本和 24kHz PCM 音频。底部输入框支持手动文字对话，Enter 发送、Shift+Enter 换行，文字通过文本模型按“一轮输入、一轮回复”处理，与语音共用相同人设、IP 工具和确认状态机；工具 schema 转换为文本 API 的嵌套 `function` 格式，不使用 Seeduplex 不支持的 `response.create`。，纯文字模式不会主动打开麦克风。模型调用 `generate_ip` 后先进入待确认状态并复述设定；用户随后明确确认，系统只会在当前对话页生成 1 个 IP 主形象，不生成表情包。用户不满意可继续语音修改并重新生成。用户表示满意后，系统会再次询问是否最终采用；第二次确认后调用 `confirm_ip`，带着已确认的主形象进入 `studio.html`，在那里选择形式并生成整套表情。面板中保留「去完整生成页编辑」入口。
 
 在 `.env` 中配置：
 
@@ -390,6 +390,17 @@ AI 短片依赖 `server.py` 的本地代理，所以：
 
 > 动态单枚下载会保留一张静态帧，整套动效请用结果区上方的「下载动态演示」。WebM 是浏览器端演示格式，不是微信上架格式；正式版可以替换为 GIF / 视频编码服务。AI 短片走 fal，需要本机 `server.py` 和 `.env`。
 
+## 用户创作数据库与本地对象存储
+
+同一 SQLite 数据库 `data/moji.db` 增加 `creations`、`creation_history` 和 `creation_objects` 表。登录用户的 IP、表情包、视频元数据和浏览历史按用户 ID 隔离；图片与视频二进制文件保存到 `data/objects/<散列前缀>/<随机对象 ID>`，数据库只记录 MIME、大小、SHA-256、相对路径和所有权。作品 JSON 中只保存对象 URL，不保存 Base64 文件正文。
+
+- `GET /api/creations`：读取当前账号的作品；`POST /api/creations/save` 保存或覆盖单条；`POST /api/creations/delete` 删除 IP 及其关联表情包；`POST /api/creations/clear` 清空当前账号。
+- `GET /api/creation-history`、`POST /api/creation-history/view`、`POST /api/creation-history/clear`：浏览历史，每账号最多 12 条。
+- `POST /api/creation-objects`：上传 PNG / JPEG / WebP / GIF 或 MP4 / WebM；`GET /api/creation-objects/<id>`：仅文件所属账号可读取，支持视频 Range 请求。
+- 所有接口都要求有效登录 Cookie 和同源请求。游客使用当前浏览器会话，不上传作品；登录用户离线时先本机暂存，恢复连接后同步。
+
+Docker 的 `1moji-data` 卷同时持久化 SQLite 和对象文件。备份时需同时备份数据库及 `data/objects/`，不要只复制数据库。
+
 ## Docker 服务器部署
 
 项目包含 `Dockerfile` 和 `docker-compose.yml`，可在安装了 Docker Compose v2 的 Linux 服务器上运行：
@@ -419,9 +430,10 @@ sudo docker compose ps
 ├── server.py                   # 本地静态服务 + 账号 / 管理 API + AI 服务代理
 ├── auth.py                     # SQLite 账号、角色、状态、会话与后台日志
 ├── content.py                  # 公开作品、上下架、表情素材与上传图片存储
+├── creations_store.py           # 登录用户作品、历史与本地对象存储
 ├── admin.py                    # 本机管理员授权 / 取消授权 / 列表命令
 ├── data/moji.db                # 运行时生成的账号与作品内容数据库（不提交、不公开）
-├── data/content_assets/        # 后台上传的封面 / 表情图片（经随机 API 地址公开）
+├── data/objects/               # 登录用户图片 / 视频本地对象存储（需鉴权读取）
 ├── ip_description.py           # DeepSeek 随机设计签、避重、输出校验与原创约束
 ├── voice_bridge.py             # Seeduplex WSS 桥接、SSE 事件与生成工具
 ├── .env.example                # AI 配置模板（复制成 .env 后填 Key）

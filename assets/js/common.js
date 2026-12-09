@@ -42,6 +42,137 @@
     return `${key}.${currentUserScope()}`;
   }
 
+  // 登录用户的作品同时写入服务端 SQLite；图片/视频先进本地对象存储，
+  // JSON 中只保留对象 URL。游客不上传，离线时继续使用当前作用域的副本。
+  const databaseState = { online: null, lastError: "", queue: Promise.resolve(), syncing: null };
+  const uploadedDataUrls = new Map();
+
+  function isDatabaseAccount(scope = currentUserScope()) {
+    return /^user-\d+$/.test(scope);
+  }
+
+  async function databaseFetch(path, options = {}) {
+    const response = await fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...options,
+      headers: options.body && !(options.body instanceof Blob)
+        ? { "Content-Type": "application/json", ...(options.headers || {}) }
+        : (options.headers || {}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok === false) {
+      throw new Error((data.error && data.error.message) || `作品服务暂时不可用（${response.status}）`);
+    }
+    databaseState.online = true;
+    databaseState.lastError = "";
+    return data;
+  }
+
+  function reportDatabaseError(error) {
+    databaseState.online = false;
+    databaseState.lastError = String((error && error.message) || error || "作品同步失败");
+    window.dispatchEvent(new CustomEvent("moji:database-error", { detail: { message: databaseState.lastError } }));
+  }
+
+  async function uploadDatabaseObject(blob, scope) {
+    if (!isDatabaseAccount(scope)) throw new Error("游客文件不会上传到账号数据库");
+    if (!(blob instanceof Blob) || !blob.size) throw new Error("文件内容为空");
+    const result = await databaseFetch("/api/creation-objects", {
+      method: "POST",
+      headers: { "Content-Type": blob.type || "application/octet-stream" },
+      body: blob,
+    });
+    return result.object;
+  }
+
+  async function databaseRecordValue(value, scope) {
+    if (typeof value === "string" && /^data:(?:image|video)\/[a-z0-9.+-]+;base64,/i.test(value)) {
+      if (uploadedDataUrls.has(value)) return uploadedDataUrls.get(value);
+      const response = await fetch(value);
+      const object = await uploadDatabaseObject(await response.blob(), scope);
+      uploadedDataUrls.set(value, object.url);
+      if (uploadedDataUrls.size > 160) uploadedDataUrls.delete(uploadedDataUrls.keys().next().value);
+      return object.url;
+    }
+    if (Array.isArray(value)) {
+      const items = [];
+      for (const item of value) items.push(await databaseRecordValue(item, scope));
+      return items;
+    }
+    if (value && Object.getPrototypeOf(value) === Object.prototype) {
+      const output = {};
+      for (const [key, item] of Object.entries(value)) {
+        if (typeof item !== "function" && typeof item !== "undefined") output[key] = await databaseRecordValue(item, scope);
+      }
+      return output;
+    }
+    return value;
+  }
+
+  function queueDatabaseSave(record) {
+    const scope = currentUserScope();
+    if (!isDatabaseAccount(scope) || !record || !record.id) return;
+    const snapshot = JSON.parse(JSON.stringify(record));
+    snapshot.kind = ["ip", "pack", "video"].includes(snapshot.kind) ? snapshot.kind : "pack";
+    databaseState.queue = databaseState.queue.then(async () => {
+      if (currentUserScope() !== scope) return;
+      const stored = await databaseRecordValue(snapshot, scope);
+      await databaseFetch("/api/creations/save", {
+        method: "POST", body: JSON.stringify({ record: stored }),
+      });
+      window.dispatchEvent(new CustomEvent("moji:database-saved", { detail: { id: snapshot.id } }));
+    }).catch(reportDatabaseError);
+  }
+
+  function queueDatabaseAction(path, body) {
+    const scope = currentUserScope();
+    if (!isDatabaseAccount(scope)) return;
+    databaseState.queue = databaseState.queue.then(async () => {
+      if (currentUserScope() !== scope) return;
+      await databaseFetch(path, { method: "POST", body: JSON.stringify(body) });
+    }).catch(reportDatabaseError);
+  }
+
+  async function syncCreations() {
+    const scope = currentUserScope();
+    if (!isDatabaseAccount(scope)) return { records: [], remote: false };
+    if (databaseState.syncing) return databaseState.syncing;
+    databaseState.syncing = (async () => {
+      try {
+        const data = await databaseFetch("/api/creations");
+        if (currentUserScope() !== scope) return { records: [], remote: false };
+        const local = read(STORAGE.saved, []);
+        const remoteIds = new Set(data.records.map((record) => record.id));
+        const merged = [...data.records, ...local.filter((record) => !remoteIds.has(record.id))];
+        write(STORAGE.saved, merged.slice(0, 24));
+        // 旧版本仅保存在浏览器中的账号作品，首次连接时迁移到数据库。
+        local.filter((record) => !remoteIds.has(record.id)).slice(0, 24).forEach(queueDatabaseSave);
+        databaseFetch("/api/creation-history").then((result) => {
+          if (currentUserScope() !== scope) return;
+          const localHistory = getHistory();
+          const remoteHistoryIds = new Set(result.history.map((item) => item.id));
+          write(STORAGE.history, [...result.history, ...localHistory.filter((item) => !remoteHistoryIds.has(item.id))].slice(0, 12));
+          localHistory.filter((item) => !remoteHistoryIds.has(item.id)).slice(0, 12).forEach((item) => {
+            queueDatabaseAction("/api/creation-history/view", { id: item.id });
+          });
+        }).catch(reportDatabaseError);
+        window.dispatchEvent(new CustomEvent("moji:creations-synced", { detail: { remote: true } }));
+        return { records: merged, remote: true };
+      } catch (error) {
+        reportDatabaseError(error);
+        return { records: read(STORAGE.saved, []), remote: false, error: error.message };
+      } finally {
+        databaseState.syncing = null;
+      }
+    })();
+    return databaseState.syncing;
+  }
+
+  function databaseStatus() {
+    return { online: databaseState.online, lastError: databaseState.lastError, account: isDatabaseAccount() };
+  }
+
   function pruneStaleCreationStorage() {
     try {
       const activeSaved = scopedKey(STORAGE.saved);
@@ -100,10 +231,12 @@
     const entries = getHistory().filter((entry) => entry.id !== id);
     entries.unshift({ id, viewedAt: Date.now() });
     write(STORAGE.history, entries.slice(0, 12));
+    queueDatabaseAction("/api/creation-history/view", { id });
   }
 
   function clearHistory() {
     write(STORAGE.history, []);
+    queueDatabaseAction("/api/creation-history/clear", {});
   }
 
   function getSaved() {
@@ -115,6 +248,7 @@
     entries.unshift(record);
     const trimmed = entries.slice(0, 12);
     const ok = write(STORAGE.saved, trimmed);
+    queueDatabaseSave(record);
     return { ok, count: trimmed.length };
   }
 
@@ -124,19 +258,24 @@
     if (index >= 0) entries.splice(index, 1, record);
     else entries.unshift(record);
     const trimmed = entries.slice(0, 24);
-    return { ok: write(STORAGE.saved, trimmed), count: trimmed.length };
+    const result = { ok: write(STORAGE.saved, trimmed), count: trimmed.length };
+    queueDatabaseSave(record);
+    return result;
   }
 
   function removeSaved(id) {
     write(STORAGE.saved, getSaved().filter((entry) => entry.id !== id));
+    queueDatabaseAction("/api/creations/delete", { id });
   }
 
   function removeCreationGroup(id) {
     write(STORAGE.saved, getSaved().filter((entry) => entry.id !== id && entry.ipId !== id));
+    queueDatabaseAction("/api/creations/delete", { id });
   }
 
   function clearSaved() {
     write(STORAGE.saved, []);
+    queueDatabaseAction("/api/creations/clear", {});
   }
 
   pruneStaleCreationStorage();
@@ -263,7 +402,38 @@
       tx.onabort = () => reject(tx.error || new Error("短片保存被取消"));
     });
     notifyVideoCreations();
+    queueVideoSave(record);
     return record;
+  }
+
+  function queueVideoSave(record) {
+    const scope = currentUserScope();
+    if (!isDatabaseAccount(scope)) return;
+    const snapshot = { ...record, kind: "video" };
+    delete snapshot.blob;
+    databaseState.queue = databaseState.queue.then(async () => {
+      if (currentUserScope() !== scope) return;
+      const object = await uploadDatabaseObject(record.blob, scope);
+      snapshot.videoUrl = object.url;
+      snapshot.size = object.size;
+      const stored = await databaseRecordValue(snapshot, scope);
+      await databaseFetch("/api/creations/save", {
+        method: "POST", body: JSON.stringify({ record: stored }),
+      });
+      window.dispatchEvent(new CustomEvent("moji:database-saved", { detail: { id: snapshot.id } }));
+    }).catch(reportDatabaseError);
+  }
+
+  async function videoBlob(record) {
+    if (record && record.blob instanceof Blob && record.blob.size) return record.blob;
+    const url = record && (record.videoUrl || record.objectUrl);
+    if (!url) throw new Error("原始短片不存在，请重新生成后再下载");
+    const response = await fetch(url, { credentials: "same-origin" });
+    if (!response.ok) throw new Error("原始短片读取失败，请稍后重试");
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("原始短片内容为空");
+    record.blob = blob;
+    return blob;
   }
 
   async function getVideoCreations() {
@@ -275,9 +445,20 @@
       request.onerror = () => reject(request.error || new Error("短片读取失败"));
     });
     const scope = currentUserScope();
-    return records
+    const local = records
       .filter((record) => (record.userScope || "guest") === scope)
       .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!isDatabaseAccount(scope)) return local;
+    try {
+      const data = await databaseFetch("/api/creations");
+      if (currentUserScope() !== scope) return [];
+      const localIds = new Set(local.map((record) => record.id));
+      const remote = data.records.filter((record) => record.kind === "video" && !localIds.has(record.id));
+      return [...local, ...remote].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    } catch (error) {
+      reportDatabaseError(error);
+      return local;
+    }
   }
 
   async function removeVideoCreation(id) {
@@ -289,6 +470,7 @@
       tx.onerror = () => reject(tx.error || new Error("短片删除失败"));
     });
     notifyVideoCreations();
+    queueDatabaseAction("/api/creations/delete", { id });
   }
 
   async function clearVideoCreations() {
@@ -338,6 +520,7 @@
         img.style.opacity = "0";
       }, { once: true });
     });
+    syncCreations();
   }
 
   window.Moji = {
@@ -353,8 +536,12 @@
     removeSaved,
     removeCreationGroup,
     clearSaved,
+    syncCreations,
+    uploadDatabaseObject,
+    databaseStatus,
     saveVideoCreation,
     getVideoCreations,
+    videoBlob,
     removeVideoCreation,
     clearVideoCreations,
     compressVideo,
@@ -374,4 +561,6 @@
   } else {
     initCommon();
   }
+  window.addEventListener("moji:auth-changed", () => syncCreations());
+  window.addEventListener("online", () => syncCreations());
 })();
