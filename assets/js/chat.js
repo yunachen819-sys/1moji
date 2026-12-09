@@ -13,7 +13,9 @@
   const INPUT_SAMPLE_RATE = 16000;
   const INPUT_FRAME_MS = 20;
   const INPUT_FRAME_BYTES = INPUT_SAMPLE_RATE * 2 * INPUT_FRAME_MS / 1000;
-  const INPUT_PUSH_MS = 40;
+  // 公网 HTTPS 下 25 次/秒的小包会让 fetch 排队；120ms 批次仍保持实时，
+  // 但请求量降到约 8 次/秒，避免旧音频被拥堵丢弃。
+  const INPUT_PUSH_MS = 120;
   const INPUT_PUSH_BYTES = INPUT_SAMPLE_RATE * 2 * INPUT_PUSH_MS / 1000;
   const SILENCE_FRAME = new Uint8Array(INPUT_PUSH_BYTES);
   const STORAGE_KEY = 'moji.voice.character';
@@ -554,21 +556,24 @@
     const sessionId = state.sessionId;
     const token = ++micStartToken;
     const stillNeeded = () => token === micStartToken && sessionId === state.sessionId && state.connection === 'open' && !state.micMuted;
-    clearInputAudio();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
-    if (!stillNeeded()) {
-      stream.getTracks().forEach((track) => track.stop());
-      return false;
-    }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) {
-      stream.getTracks().forEach((track) => track.stop());
       throw new Error('当前浏览器不支持 Web Audio，请换新版浏览器。');
     }
+    clearInputAudio();
+    // iOS/Safari 要求在点击手势内创建并恢复 AudioContext；不能等
+    // getUserMedia 的异步授权结束后才创建，否则会一直处于 suspended。
     const context = new AudioContextClass();
     if (context.state === 'suspended') await context.resume().catch(() => {});
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch (error) {
+      await context.close().catch(() => {});
+      throw error;
+    }
     if (!stillNeeded()) {
       stream.getTracks().forEach((track) => track.stop());
       await context.close().catch(() => {});
