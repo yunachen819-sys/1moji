@@ -128,6 +128,8 @@
   let recorderNode = null;
   let recorderGain = null;
   let micStartToken = 0;
+  let micHealthTimer = null;
+  let micRecovering = false;
   let audioFrameTimer = null;
   let audioFrameChunks = [];
   let audioFrameBufferedBytes = 0;
@@ -413,6 +415,8 @@
       stopAudioPump();
       return;
     }
+    // 静音/麦克风重启时不要向 Seeduplex 发假音频；静音状态由 mute.commit 管理。
+    if (state.micMuted || !state.recording) return;
     if (pendingAudioPosts > 14) {
       if (!audioErrorShown) {
         audioErrorShown = true;
@@ -506,6 +510,42 @@
     return `麦克风启动失败：${error && error.message ? error.message : '请检查设备后重试'}`;
   }
 
+  async function recoverMicrophone(reason) {
+    if (micRecovering || state.micMuted || !state.sessionId || state.connection !== 'open') return;
+    micRecovering = true;
+    try {
+      const sessionId = state.sessionId;
+      await stopMicrophone();
+      if (state.sessionId !== sessionId || state.connection !== 'open' || state.micMuted) return;
+      const started = await startMicrophone();
+      if (started && state.sessionId === sessionId && state.connection === 'open') {
+        await postJSON('/unmute', { session_id: sessionId }).catch(() => {});
+        startAudioPump();
+        setStatus('正在听你说…', `${reason || '麦克风已恢复'}，可以继续说`, 'listening');
+      }
+    } catch (error) {
+      state.micMuted = true;
+      setStatus('麦克风没有恢复', microphoneErrorMessage(error), 'error');
+    } finally {
+      micRecovering = false;
+    }
+  }
+
+  function watchMicrophoneHealth() {
+    window.clearInterval(micHealthTimer);
+    micHealthTimer = window.setInterval(() => {
+      if (!state.recording || state.micMuted || micRecovering) return;
+      const track = mediaStream && mediaStream.getAudioTracks()[0];
+      if (!track || track.readyState === 'ended') {
+        recoverMicrophone('麦克风连接中断');
+        return;
+      }
+      if (recorderContext && recorderContext.state === 'suspended') {
+        recorderContext.resume().catch(() => {});
+      }
+    }, 1200);
+  }
+
   async function startMicrophone() {
     if (state.recording || state.micMuted || !state.sessionId) return false;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -569,6 +609,11 @@
     recorderNode = node;
     recorderGain = gain;
     state.recording = true;
+    const track = stream.getAudioTracks()[0];
+    if (track) {
+      track.addEventListener('ended', () => recoverMicrophone('麦克风连接中断'), { once: true });
+    }
+    watchMicrophoneHealth();
     markConversationStarted();
     setControls();
     return true;
@@ -577,6 +622,8 @@
   async function stopMicrophone() {
     micStartToken += 1;
     state.recording = false;
+    window.clearInterval(micHealthTimer);
+    micHealthTimer = null;
     els.micVolume.style.width = '0%';
     const node = recorderNode;
     const source = recorderSource;
@@ -650,7 +697,7 @@
     markConversationStarted();
     selectCandidateFromText(text);
     nameFromText(text);
-    if (pendingLiveParams && !liveBusy && !liveMainUrl && /(?:开始生成|生成吧|直接生成|开始做)/.test(text)) {
+    if (pendingLiveParams && !liveBusy && !liveMainUrl && isExplicitStartText(text)) {
       const params = pendingLiveParams;
       pendingLiveParams = null;
       if (els.liveStartRow) els.liveStartRow.hidden = true;
@@ -813,13 +860,16 @@
     // 上一轮迟到的 delta/completed 不能覆盖正在识别的新一轮。
     if (currentUserMessage && itemId && currentUserItemId && itemId !== currentUserItemId) return;
     if (event.phase !== 'failed') ensureUserMessage(itemId);
-    if (event.phase === 'delta') updateMessage(currentUserMessage, text || '正在听…', true);
+    if (event.phase === 'delta') {
+      updateMessage(currentUserMessage, text || '正在听…', true);
+      setStatus('正在听你说…', text ? `听到：${text.slice(0, 36)}` : '我在听，请继续说', 'listening');
+    }
     if (event.phase === 'completed') {
       if (selectCandidateFromText(text)) {
         setStatus(`已选中候选 ${liveCandidateIndex + 1}`, '想微调就直接说，或者换一个候选', state.micMuted ? '' : 'listening');
       }
       nameFromText(text);
-      if (pendingLiveParams && !liveBusy && !liveMainUrl && /(?:开始生成|生成吧|直接生成|开始做)/.test(text)) {
+      if (pendingLiveParams && !liveBusy && !liveMainUrl && isExplicitStartText(text)) {
         const params = pendingLiveParams;
         pendingLiveParams = null;
         if (els.liveStartRow) els.liveStartRow.hidden = true;
@@ -898,6 +948,12 @@
         }
       });
     }
+  }
+
+  function isExplicitStartText(text) {
+    const value = String(text || '').trim();
+    return /^(?:生成|开始|开始吧|生成一下|开始生成|生成吧|直接生成|开始做)$/.test(value)
+      || /(?:开始生成|生成吧|直接生成|开始做)/.test(value);
   }
 
   function paramsToStudioUrl(params) {
@@ -1829,7 +1885,6 @@
       els.setup.hidden = true;
       setControls();
       setStatus(state.textOnly ? '正在连接文字对话…' : '正在准备麦克风…', state.textOnly ? '' : '请在浏览器提示中点击“允许”', 'connecting');
-      startAudioPump();
       if (state.textOnly) {
         setStatus('文字对话已连接', '直接输入并发送即可；点麦克风可随时切换语音', '');
         setControls();
@@ -1839,6 +1894,7 @@
       startMicrophone()
         .then((started) => {
           if (started && state.sessionId === sessionId && state.connection === 'open' && !state.micMuted) {
+            startAudioPump();
             setStatus('正在听你说…', '说说它的样子、风格和性格吧', 'listening');
           }
         })
@@ -2030,11 +2086,16 @@
     state.micMuted = !state.micMuted;
     clearInputAudio();
     if (state.micMuted) {
-      // 只停止收音，不打断回答：用户说完后仍能听到 IP 开口回应。
+      stopAudioPump();
+      // 先告诉 Seeduplex 进入静音；只停止本地收音会让服务端误以为用户还在说话。
+      postJSON('/mute', { session_id: state.sessionId }).catch(() => {});
       await stopMicrophone();
     } else if (!state.recording) {
-      try { await startMicrophone(); }
-      catch (error) {
+      try {
+        await startMicrophone();
+        await postJSON('/unmute', { session_id: state.sessionId }).catch(() => {});
+        startAudioPump();
+      } catch (error) {
         state.micMuted = true;
         await stopMicrophone();
         showToast(microphoneErrorMessage(error), 6500);

@@ -123,6 +123,7 @@ DOUBAO_VOICE_WS_URL=wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialog
 | `GET /api/voice/events?session_id=...` | SSE 获取文本、音频、错误和生成跳转事件 |
 | `POST /api/voice/audio` | 发送 base64 PCM 音频包 |
 | `POST /api/voice/audio_commit` | 用户说完了，强制提交当前音频 |
+| `POST /api/voice/mute` / `unmute` | 显式关闭或恢复麦克风，避免服务端持续等待输入 |
 | `POST /api/voice/text` | 通过文本模型进行一轮问答，复用相同人设、生成工具和确认状态机 |
 | `POST /api/voice/ip_ready` | 对话页显示完主形象后标记预览就绪，之后才允许最终确认 |
 | `POST /api/voice/cancel` | 取消当前回复 |

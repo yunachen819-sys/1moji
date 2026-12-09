@@ -778,10 +778,19 @@ class VoiceSession:
     def commit_audio(self):
         self.send_event({"type": "input_audio_buffer.commit"})
 
+    def mute_audio(self):
+        # Seeduplex 要求显式告诉服务端麦克风已关闭，否则会话会继续等待输入。
+        self.send_event({"type": "input_audio_mute.commit"})
+
+    def unmute_audio(self):
+        self.send_event({"type": "input_audio_unmute.commit"})
+
     def _is_explicit_generation_request(self, text):
         normalized = re.sub(r"[\s，。！？!?,、.~～]+", "", str(text or "")).lower()
         if any(word in normalized for word in ("不要", "不生成", "先不", "先别", "取消", "再想想", "等等")):
             return False
+        if normalized in ("生成", "开始", "开始吧", "生成一下"):
+            return True
         commands = ("生成吧", "开始生成", "直接生成", "生成表情包", "制作表情包", "去做表情包", "带我去生成", "帮我生成", "可以生成", "我要生成", "去生成")
         return any(command in normalized for command in commands)
 
@@ -1489,6 +1498,12 @@ class VoiceManager:
 
     def commit_audio(self, session_id):
         self.get(session_id).commit_audio()
+
+    def mute_audio(self, session_id):
+        self.get(session_id).mute_audio()
+
+    def unmute_audio(self, session_id):
+        self.get(session_id).unmute_audio()
 
     def send_text(self, session_id, text):
         self.get(session_id).send_text(text)

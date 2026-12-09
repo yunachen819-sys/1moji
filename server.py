@@ -1445,6 +1445,7 @@ class Handler(SimpleHTTPRequestHandler):
     def handle_voice_post(self, path):
         if path not in (
             "/api/voice/session", "/api/voice/audio", "/api/voice/audio_commit",
+            "/api/voice/mute", "/api/voice/unmute",
             "/api/voice/text", "/api/voice/ip_ready", "/api/voice/cancel", "/api/voice/close",
         ):
             self.fail(404, "not_found", "接口不存在")
@@ -1486,6 +1487,10 @@ class Handler(SimpleHTTPRequestHandler):
                 manager.append_audio(session_id, payload.get("audio"))
             elif path == "/api/voice/audio_commit":
                 manager.commit_audio(session_id)
+            elif path == "/api/voice/mute":
+                manager.mute_audio(session_id)
+            elif path == "/api/voice/unmute":
+                manager.unmute_audio(session_id)
             elif path == "/api/voice/text":
                 manager.send_text(session_id, payload.get("text"))
             elif path == "/api/voice/ip_ready":

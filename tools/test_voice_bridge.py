@@ -771,6 +771,21 @@ class AudioValidationTests(unittest.TestCase):
         self.assertEqual(len(self.transport.sent), 1)
         sleep.assert_not_called()
 
+    def test_exact_generation_word_is_explicit_but_negative_is_not(self):
+        session = self.session
+        self.assertTrue(session._is_explicit_generation_request("生成"))
+        self.assertTrue(session._is_explicit_generation_request("开始"))
+        self.assertFalse(session._is_explicit_generation_request("不要生成"))
+        self.assertFalse(session._is_explicit_generation_request("再想想"))
+
+    def test_microphone_mute_protocol(self):
+        self.session.mute_audio()
+        self.session.unmute_audio()
+        self.assertEqual(self.transport.sent, [
+            {"type": "input_audio_mute.commit"},
+            {"type": "input_audio_unmute.commit"},
+        ])
+
     def test_text_message_protocol_and_validation(self):
         self.manager.send_text(self.session.id, "  做一个戴墨镜的番茄  ")
         self.assertEqual(len(self.transport.sent), 2)
