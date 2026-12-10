@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>登录 / 注册 · 1moji</title>
   <meta name="description" content="登录或注册 1moji，支持用户名和邮箱两种方式，也可以以游客身份直接体验表情包创作。">
   <meta name="theme-color" content="#f4eedf">
@@ -16,8 +16,9 @@
   <link rel="stylesheet" href="assets/fonts/agrave/agrave.css?v=20261208-1">
   <link rel="stylesheet" href="assets/css/style.css?v=20261209-17">
   <link rel="stylesheet" href="assets/css/auth.css?v=20261206-1">
+  <link rel="stylesheet" href="assets/css/mobile.css?v=20261209-1">
   <script src="assets/js/i18n-data.js?v=20261209-19" defer></script>
-  <script src="assets/js/i18n.js?v=20261208-15" defer></script>
+  <script src="assets/js/i18n.js?v=20261209-20" defer></script>
 </head>
 <body data-page="auth">
   <a class="skip-link" href="#authCard">跳到登录注册表单</a>
@@ -27,10 +28,12 @@
       <img class="brand-logo" src="assets/img/logo-chick.png" alt="" aria-hidden="true"><span class="brand-mark" aria-hidden="true">1</span>
       <span class="brand-word">moji<em>表情包制造所</em></span>
     </a>
-    <a class="auth-back" href="index.html">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
-      返回首页
-    </a>
+    <div class="topbar-right auth-top-actions">
+      <a class="auth-back" href="index.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>
+        返回首页
+      </a>
+    </div>
   </header>
 
   <main class="auth-layout" id="authMain">
@@ -249,5 +252,6 @@
   </dialog>
 
   <script src="assets/js/auth.js?v=20261208-2" defer></script>
+  <script src="assets/js/icp-notice.js?v=20261209-2" defer></script>
 </body>
 </html>

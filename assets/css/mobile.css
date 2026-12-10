@@ -1,0 +1,643 @@
+/* =========================================================
+   1moji · 手机端适配层
+   只在窄屏生效，覆盖各页面各自的基础响应式样式。
+   目标：顶部操作不换行、底部五项导航放得下、
+        表单可点、固定元素避开安全区。
+   ========================================================= */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (padding: env(safe-area-inset-top)) {
+  body {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* 手机端语言切换：三个小按钮收成一个可循环点击的按钮 */
+.i18n-cycle {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .main {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar {
+    height: auto;
+    min-height: 64px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .nav {
+    gap: 2px;
+  }
+
+  .nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 2px;
+  }
+
+  .nav-item.is-current {
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+
+  .nav-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .nav-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .nav-text {
+    max-width: 100%;
+  }
+
+  .nav-text b {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 9px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .footer {
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 620px) {
+  /* ---------- 顶栏 ---------- */
+  .topbar,
+  .auth-topbar {
+    width: calc(100% - 24px);
+    height: 54px;
+    gap: 8px;
+  }
+
+  .mobile-brand {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 5px;
+    font-size: 20px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .mobile-brand .brand-logo {
+    width: 26px;
+    height: 26px;
+  }
+
+  .mobile-brand .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+    font-size: 15px;
+  }
+
+  .topbar-right {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .account-widget {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .account-link {
+    flex: 0 1 auto;
+    max-width: 100px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 3px 6px 3px 4px;
+    gap: 5px;
+    overflow: hidden;
+    box-shadow: 1.5px 1.5px 0 rgba(30, 27, 22, 0.75);
+  }
+
+  .account-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  .account-label {
+    max-width: 56px;
+    font-size: 9px;
+  }
+
+  .account-widget[data-state="authenticated"] .account-link {
+    justify-content: center;
+    width: 32px;
+    padding: 3px;
+  }
+
+  .account-widget[data-state="authenticated"] .account-label {
+    display: none;
+  }
+
+  .account-admin,
+  .account-logout {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    flex: none;
+  }
+
+  .account-admin {
+    padding: 0;
+  }
+
+  .account-admin span {
+    display: none;
+  }
+
+  /* 语言切换只留一个按钮，点一次循环到下一语言 */
+  .i18n-switch {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .i18n-switch button:not(.i18n-cycle) {
+    display: none;
+  }
+
+  .i18n-switch .i18n-cycle {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1.4px solid var(--ink);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .i18n-switch .i18n-cycle:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+
+  .i18n-switch--floating {
+    top: 10px;
+    right: 10px;
+  }
+
+  /* 二级页返回：手机端收成圆形图标，避免和账户 / 语言挤成两行 */
+  .topbar .studio-back,
+  .auth-topbar .auth-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    border: 1.4px solid var(--ink);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+    font-size: 0;
+    line-height: 1;
+  }
+
+  .topbar .studio-back svg,
+  .auth-topbar .auth-back svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .topbar .studio-back:active,
+  .auth-topbar .auth-back:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+
+  .auth-topbar .brand {
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .auth-topbar .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .auth-topbar .brand-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 20px;
+  }
+
+  .auth-topbar .brand-word {
+    font-size: 21px;
+    line-height: 1;
+  }
+
+  .auth-topbar .brand-word em {
+    font-size: 7.5px;
+  }
+
+  /* ---------- 首页 ---------- */
+  .hero {
+    margin-top: 12px;
+    padding: 22px 18px 25px;
+  }
+
+  .hero h1 {
+    margin-top: 12px;
+    font-size: clamp(34px, 10.2vw, 43px);
+  }
+
+  .hero-lede {
+    font-size: 12px;
+    line-height: 1.75;
+  }
+
+  .hero-actions {
+    gap: 7px;
+  }
+
+  .hero-actions .btn {
+    min-height: 44px;
+    padding: 10px 9px;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+
+  .hero-meta {
+    gap: 10px;
+  }
+
+  .hero-meta p {
+    font-size: 11.5px;
+  }
+
+  .reel-swipe-hint {
+    font-size: 0;
+  }
+
+  .reel-swipe-hint::after {
+    content: "左右滑动切换";
+    font-size: 9px;
+  }
+
+  .filters .chip {
+    min-height: 34px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .section-head h2 {
+    line-height: 1.15;
+  }
+
+  .library-cta .btn,
+  .empty-state .btn {
+    min-height: 44px;
+  }
+
+  .flow-bottom .btn,
+  .footer-links a {
+    min-height: 32px;
+  }
+
+  /* ---------- 登录 / 注册 ---------- */
+  .auth-topbar {
+    height: 70px;
+  }
+
+  .auth-layout {
+    width: calc(100% - 24px);
+    gap: 22px;
+    padding: 24px 0 30px;
+  }
+
+  .auth-intro h1 {
+    font-size: clamp(34px, 10.6vw, 42px);
+  }
+
+  .auth-lede {
+    max-width: 350px;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .auth-card {
+    width: 100%;
+  }
+
+  .auth-features {
+    gap: 8px 10px;
+  }
+
+  .auth-features li {
+    font-size: 9px;
+  }
+
+  /* ---------- 我的创作 · 单套详情 ---------- */
+  .creation-detail-wrap {
+    width: calc(100% - 24px);
+    margin-top: 12px;
+  }
+
+  .detail-back-link {
+    align-items: center;
+    min-height: 34px;
+    margin-bottom: 8px;
+  }
+
+  .creation-detail-wrap .detail-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+    padding: 16px;
+  }
+
+  .creation-detail-wrap .detail-cover {
+    width: min(236px, 68vw);
+    margin: 0 auto;
+  }
+
+  .creation-detail-wrap .detail-intro {
+    min-width: 0;
+    text-align: center;
+  }
+
+  .detail-intro h1 {
+    font-size: clamp(27px, 8.5vw, 34px);
+    overflow-wrap: anywhere;
+  }
+
+  .detail-description {
+    margin: 10px auto 15px;
+    font-size: 11.5px;
+  }
+
+  .detail-meta {
+    font-size: 9.5px;
+  }
+
+  .detail-side {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail-side .detail-actions {
+    justify-content: center;
+  }
+
+  .detail-side .detail-actions .btn {
+    width: auto;
+    min-height: 36px;
+  }
+
+  .detail-set {
+    margin-top: 22px;
+  }
+
+  .detail-set-head h2 {
+    font-size: 26px;
+  }
+
+  .detail-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* ---------- 压缩工具 ---------- */
+  .compress-wrap {
+    width: calc(100% - 24px);
+    margin-top: 12px;
+  }
+
+  .compress-title-group {
+    align-items: flex-start;
+  }
+
+  .compress-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 12px;
+    padding: 4px;
+    overflow: visible;
+    border-radius: 14px;
+  }
+
+  .compress-switch a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    font-size: 9px;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .compress-switch a.is-active {
+    border-radius: 10px;
+  }
+
+  .compress-drop,
+  .preview-checker {
+    min-height: 240px;
+  }
+
+  .compress-stage {
+    padding: 12px;
+  }
+
+  /* ---------- 语音对话 ---------- */
+  .chat-main {
+    padding-bottom: 18px;
+  }
+
+  .voice-workspace {
+    width: calc(100% - 24px);
+    margin-top: 12px;
+  }
+
+  .chat-main .topbar {
+    width: calc(100% - 24px);
+  }
+
+  .chat-return {
+    position: static;
+    width: auto;
+    margin: 14px 12px calc(88px + env(safe-area-inset-bottom));
+    padding: 11px 14px;
+    box-shadow: 3px 4px 0 var(--ink);
+  }
+
+  .chat-return > span {
+    flex-wrap: wrap;
+  }
+
+  .character-option {
+    min-height: 42px;
+  }
+
+  .idea-prompts {
+    padding-bottom: 8px;
+  }
+
+  .idea-prompts button {
+    min-height: 30px;
+  }
+
+  .text-send {
+    min-height: 42px;
+  }
+
+  .mic-button {
+    width: 54px;
+    height: 54px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar,
+  .auth-topbar {
+    width: calc(100% - 20px);
+  }
+
+  .mobile-brand {
+    font-size: 18px;
+  }
+
+  .mobile-brand .brand-logo {
+    width: 24px;
+    height: 24px;
+  }
+
+  .mobile-brand .brand-mark {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+
+  .account-link {
+    max-width: 88px;
+  }
+
+  .account-label {
+    max-width: 46px;
+    font-size: 8.5px;
+  }
+
+  .nav-text b {
+    font-size: 8.4px;
+  }
+
+  .nav-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hero {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+
+  .hero-actions .btn {
+    font-size: 11px;
+  }
+
+  .hero-meta p {
+    font-size: 10.8px;
+  }
+
+  .auth-topbar .brand-word {
+    font-size: 19px;
+  }
+
+  .auth-topbar .brand-logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .auth-topbar .brand-mark {
+    width: 29px;
+    height: 29px;
+    font-size: 18px;
+  }
+
+  .compress-switch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chat-return {
+    margin-right: 10px;
+    margin-left: 10px;
+  }
+}
+
+/* iOS 聚焦表单时自动放大页面：统一用 16px 可编辑字号避免缩放 */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* 触屏设备不再依赖 hover 的位移反馈 */
+@media (hover: none) {
+  .work-card:hover,
+  .flow-step:hover,
+  .tool-card:hover,
+  .nav-item:hover,
+  .icon-btn:hover {
+    transform: none;
+  }
+
+  .work-card:active,
+  .tool-card:active,
+  .chip:active,
+  .tab:active {
+    transform: scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .i18n-cycle,
+  .topbar .studio-back,
+  .auth-topbar .auth-back,
+  .chat-return {
+    transition: none !important;
+  }
+}

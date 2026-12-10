@@ -273,12 +273,25 @@
       : language === 'zh-HK'
         ? { 'zh-CN': '簡', en: '英', 'zh-HK': '繁' }
         : { 'zh-CN': '简', en: '英', 'zh-HK': '繁' };
-    document.querySelectorAll('.i18n-switch button').forEach((button) => {
+    document.querySelectorAll('.i18n-switch button[data-lang]').forEach((button) => {
       const active = button.dataset.lang === language;
       if (switchLabels[button.dataset.lang]) button.textContent = switchLabels[button.dataset.lang];
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    const cycle = document.querySelector('.i18n-cycle');
+    if (cycle) {
+      const names = language === 'en'
+        ? { 'zh-CN': 'Simplified Chinese', en: 'English', 'zh-HK': 'Traditional Chinese' }
+        : { 'zh-CN': '简体中文', en: 'English', 'zh-HK': '繁體中文（香港）' };
+      const shorts = language === 'en'
+        ? { 'zh-CN': 'SC', en: 'EN', 'zh-HK': 'TC' }
+        : { 'zh-CN': '简', en: '英', 'zh-HK': '繁' };
+      const current = names[language] || names['zh-CN'];
+      cycle.textContent = shorts[language] || shorts['zh-CN'];
+      cycle.title = language === 'en' ? `Switch language · ${current}` : `切换语言 · ${current}`;
+      cycle.setAttribute('aria-label', language === 'en' ? `Switch language, current ${current}` : `切换语言，当前${current}`);
+    }
   }
 
   function scheduleApply() {
@@ -318,6 +331,17 @@
       button.addEventListener('click', () => setLanguage(code));
       box.appendChild(button);
     });
+    const cycle = document.createElement('button');
+    cycle.type = 'button';
+    cycle.className = 'i18n-cycle';
+    cycle.textContent = '简';
+    cycle.title = '切换语言';
+    cycle.setAttribute('aria-label', '切换语言');
+    cycle.addEventListener('click', () => {
+      const next = LANGS[(LANGS.indexOf(language) + 1) % LANGS.length];
+      setLanguage(next);
+    });
+    box.appendChild(cycle);
     if (host === document.body) {
       host.appendChild(box);
     } else {
