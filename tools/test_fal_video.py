@@ -186,10 +186,11 @@ class FluxImageTests(unittest.TestCase):
     def test_fast_candidate_uses_text_model_without_reference_upload(self):
         srv = self.make_server()
         srv.candidate_image_model = server.DEFAULTS["FAL_CANDIDATE_MODEL"]
-        data = srv.create_image({"prompt": "一个原创角色", "images": []}, fast_candidate=True)
+        data = srv.create_image({"prompt": "一个原创角色", "images": [], "candidateBatch": True}, fast_candidate=True)
         model, body = srv.create_fal_task.call_args.args
         self.assertEqual(model, server.DEFAULTS["FAL_CANDIDATE_MODEL"])
         self.assertEqual(body["image_size"], "square_hd")
+        self.assertEqual(body["num_images"], 3)
         self.assertNotIn("image_urls", body)
         self.assertEqual(srv.fal_upload_image.call_count, 0)
         self.assertEqual(data["model"], server.DEFAULTS["FAL_CANDIDATE_MODEL"])

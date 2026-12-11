@@ -1810,6 +1810,8 @@ class Handler(SimpleHTTPRequestHandler):
             body["output_format"] = "png"
         if refs:
             body["images"] = refs
+        if payload.get("candidateBatch"):
+            body["candidateBatch"] = True
 
         srv.busy += 1
         try:
