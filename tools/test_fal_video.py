@@ -183,6 +183,29 @@ class FluxImageTests(unittest.TestCase):
         self.assertEqual(data["request_id"], REQUEST_ID)
         self.assertEqual(data["seed"], 12345)
 
+    def test_fast_candidate_uses_text_model_without_reference_upload(self):
+        srv = self.make_server()
+        srv.candidate_image_model = server.DEFAULTS["FAL_CANDIDATE_MODEL"]
+        data = srv.create_image({"prompt": "一个原创角色", "images": []}, fast_candidate=True)
+        model, body = srv.create_fal_task.call_args.args
+        self.assertEqual(model, server.DEFAULTS["FAL_CANDIDATE_MODEL"])
+        self.assertEqual(body["image_size"], "square_hd")
+        self.assertNotIn("image_urls", body)
+        self.assertEqual(srv.fal_upload_image.call_count, 0)
+        self.assertEqual(data["model"], server.DEFAULTS["FAL_CANDIDATE_MODEL"])
+
+    def test_fast_candidate_falls_back_without_reference_upload(self):
+        srv = self.make_server()
+        srv.candidate_image_model = "primary-model"
+        srv.candidate_fallback_model = "fallback-model"
+        srv.fal_wait_result = mock.Mock(side_effect=[
+            RuntimeError("primary failed"),
+            ({"images": [{"url": IMAGE_URL, "width": 512, "height": 512}]}, REQUEST_ID, {}),
+        ])
+        data = srv.create_image({"prompt": "一个原创角色", "images": []}, fast_candidate=True)
+        self.assertEqual([call.args[0] for call in srv.create_fal_task.call_args_list], ["primary-model", "fallback-model"])
+        self.assertEqual(data["model"], "fallback-model")
+
     def test_missing_reference_uses_cached_white_base(self):
         srv = self.make_server()
         srv.create_image({"prompt": "创建一个原创角色", "images": []})

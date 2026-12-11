@@ -80,6 +80,8 @@ DEFAULTS = {
     "FAL_UPLOAD_TIMEOUT": "90",
     "IMAGE_PROVIDER": "fal",
     "FAL_FLUX_EDIT_MODEL": "fal-ai/flux-2-pro/edit",
+    "FAL_CANDIDATE_MODEL": "fal-ai/flux/schnell",
+    "FAL_CANDIDATE_FALLBACK_MODEL": "fal-ai/flux-2-pro",
     "FAL_IMAGE_TIMEOUT": "240",
     "TOKENHUB_API_KEY": "",
     "TOKENHUB_BASE_URL": "https://tokenhub.tencentmaas.com",
@@ -247,10 +249,13 @@ class MojiServer(ThreadingHTTPServer):
         if self.image_provider == "fal":
             self.image_enabled = video_api and bool(self.fal_api_key)
             self.image_model = env("FAL_FLUX_EDIT_MODEL", DEFAULTS["FAL_FLUX_EDIT_MODEL"]).strip("/")
+            self.candidate_image_model = env("FAL_CANDIDATE_MODEL", DEFAULTS["FAL_CANDIDATE_MODEL"]).strip("/")
+            self.candidate_fallback_model = env("FAL_CANDIDATE_FALLBACK_MODEL", DEFAULTS["FAL_CANDIDATE_FALLBACK_MODEL"]).strip("/")
             self.image_timeout = float(env("FAL_IMAGE_TIMEOUT", DEFAULTS["FAL_IMAGE_TIMEOUT"]))
         else:
             self.image_enabled = video_api and bool(self.image_api_key)
             self.image_model = env("TOKENHUB_IMAGE_MODEL", DEFAULTS["TOKENHUB_IMAGE_MODEL"])
+            self.candidate_image_model = self.image_model
             self.image_timeout = float(env("TOKENHUB_IMAGE_TIMEOUT", DEFAULTS["TOKENHUB_IMAGE_TIMEOUT"]))
         self.flux_base_url = None
         # 随机描述使用 TokenHub 文本模型；独立 Key 优先，也可复用生图 / 通用 Key。
@@ -533,7 +538,62 @@ class MojiServer(ThreadingHTTPServer):
             },
         }
 
-    def create_image(self, payload):
+    def create_flux_candidate(self, payload):
+        """无参考图的候选 IP：使用更快的纯文本生图模型，避免 edit 模型排队。"""
+        started = time.monotonic()
+        model = getattr(self, "candidate_image_model", "") or self.image_model
+        fallback = getattr(self, "candidate_fallback_model", "")
+        body = {
+            "prompt": payload["prompt"],
+            "image_size": "square_hd",
+            "num_images": 3,
+            "sync_mode": False,
+            "output_format": "jpeg",
+            "enable_safety_checker": True,
+        }
+        try:
+            result, request_id, status, used_model = self._run_candidate_model(model, body)
+        except Exception:
+            if not fallback or fallback == model:
+                raise
+            result, request_id, status, used_model = self._run_candidate_model(fallback, body)
+        model_seconds = time.monotonic() - started
+        sys.stderr.write(
+            "[1moji] fal candidate completed request_id=%s model=%s model=%.2fs\n"
+            % (request_id, used_model, model_seconds)
+        )
+        images = result.get("images") if isinstance(result, dict) else None
+        items = []
+        for item in images or []:
+            if not item.get("url"):
+                continue
+            width, height = item.get("width"), item.get("height")
+            items.append({
+                "url": item["url"],
+                "output_format": "jpeg",
+                "size": "%sx%s" % (width, height) if width and height else "auto",
+            })
+        return {
+            "data": items,
+            "model": used_model,
+            "request_id": request_id,
+            "seed": result.get("seed") if isinstance(result, dict) else None,
+            "fal_usage": {
+                "uploadSeconds": 0,
+                "modelSeconds": round(model_seconds, 3),
+                "totalServerSeconds": round(time.monotonic() - started, 3),
+                "metrics": status.get("metrics"),
+            },
+        }
+
+    def _run_candidate_model(self, model, body):
+        submission = self.create_fal_task(model, body)
+        result, request_id, status = self.fal_wait_result(model, submission)
+        return result, request_id, status, model
+
+    def create_image(self, payload, fast_candidate=False):
+        if fast_candidate and self.image_provider == "fal" and not payload.get("images"):
+            return self.create_flux_candidate(payload)
         if self.image_provider == "fal":
             return self.create_flux_edit(payload)
         return self.tokenhub_json(
@@ -1265,6 +1325,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "reason": "ok" if srv.image_enabled else ("disabled" if not srv.video_api else "missing_key"),
                     "provider": srv.image_provider,
                     "model": srv.image_model,
+                    "candidateModel": getattr(srv, "candidate_image_model", srv.image_model),
                     "limits": {
                         "sizes": list(IMAGE_SIZES),
                         "maxPrompt": IMAGE_PROMPT_MAX,
@@ -1752,7 +1813,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         srv.busy += 1
         try:
-            data = srv.create_image(body)
+            fast_candidate = bool(
+                payload.get("purpose") == "ip-character" and not refs and not transparent
+            )
+            data = srv.create_image(body, fast_candidate=fast_candidate)
         except urllib.error.HTTPError as exc:
             raw = exc.read() if hasattr(exc, "read") else b""
             self.fail(
@@ -1782,19 +1846,34 @@ class Handler(SimpleHTTPRequestHandler):
             self.fail(502, "no_image_url", "生图服务没有返回图片地址，请重试")
             return
 
-        image_id = uuid.uuid4().hex
-        fmt = (item.get("output_format") or ("png" if transparent else "jpeg")).lower()
-        srv.remember_image(image_id, url, fmt, item.get("size"))
+        stored_images = []
+        for candidate in items:
+            candidate_url = candidate.get("url") if isinstance(candidate, dict) else ""
+            if not candidate_url:
+                continue
+            image_id = uuid.uuid4().hex
+            fmt = (candidate.get("output_format") or ("png" if transparent else "jpeg")).lower()
+            srv.remember_image(image_id, candidate_url, fmt, candidate.get("size"))
+            stored_images.append({
+                "id": image_id,
+                "url": "/api/image/" + image_id + "/file",
+                "format": fmt,
+                "size": candidate.get("size"),
+            })
+        if not stored_images:
+            self.fail(502, "no_image_url", "生图服务没有返回图片地址，请重试")
+            return
 
         self.send_json(
             200,
             {
                 "ok": True,
-                "id": image_id,
+                "id": stored_images[0]["id"],
+                "images": stored_images,
                 "provider": srv.image_provider,
                 "model": data.get("model") or srv.image_model,
                 "size": item.get("size"),
-                "format": fmt,
+                "format": stored_images[0]["format"],
                 "background": item.get("background"),
                 "requestId": data.get("request_id"),
                 "seed": data.get("seed"),

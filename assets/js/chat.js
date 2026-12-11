@@ -1043,6 +1043,33 @@
     };
   }
 
+  async function requestLiveCandidateBatch(prompt) {
+    const response = await fetch(`${IMAGE_API}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: String(prompt).slice(0, 700),
+        size: '1K',
+        transparent: false,
+        references: [],
+        purpose: 'ip-character',
+        candidateBatch: true,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      throw new Error((data.error && data.error.message) || `生图失败（HTTP ${response.status}）`);
+    }
+    const items = Array.isArray(data.images) && data.images.length
+      ? data.images
+      : [{ id: data.id, format: data.format, size: data.size }];
+    return items.filter((item) => item && item.id).slice(0, 3).map((item) => ({
+      id: item.id,
+      url: `${IMAGE_API}/${item.id}/file`,
+      format: item.format || data.format,
+    }));
+  }
+
   function setLiveProgress(value, text) {
     els.liveProgressBar.style.width = `${Math.max(0, Math.min(100, value))}%`;
     if (text) els.liveOutputStatus.textContent = text;
@@ -1223,57 +1250,18 @@
       const config = await loadLiveImageConfig(true);
       if (!config.enabled) throw new Error('AI 生图服务未启用，请先检查 .env 中的生图 Key');
       const base = livePromptBase(params);
-      const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
-      // 生图偶发超时很常见。每个候选最多尝试 3 次，且错开请求，
-      // 避免三个请求同时打到上游时只剩一两个成功。
-      const results = await Promise.allSettled([0, 1, 2].map(async (index) => {
-        let lastError = null;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          if (attempt > 0) {
-            setLiveProgress(45 + index * 10, `第 ${index + 1} 个候选正在重试…`);
-            await wait(450 * attempt + index * 180);
-          } else if (index > 0) {
-            await wait(index * 350);
-          }
-          try {
-            return await requestLiveImage(candidatePrompt(base, index));
-          } catch (error) {
-            lastError = error;
-          }
-        }
-        throw lastError || new Error(`候选 ${index + 1} 生成失败`);
-      }));
-
-      // 首轮失败后再对缺口做一次串行补图，尽量保持三个候选完整。
-      for (const index of [0, 1, 2]) {
-        if (results[index].status === 'fulfilled') continue;
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          await wait(700 + attempt * 900);
-          if (token !== liveGenerationToken) return;
-          setLiveProgress(70 + index * 8, `正在补齐第 ${index + 1} 个候选…`);
-          try {
-            results[index] = {
-              status: 'fulfilled',
-              value: await requestLiveImage(`${candidatePrompt(base, index)}。简化构图，只保留一个完整角色，不要裁切。`),
-            };
-            break;
-          } catch (error) {
-            if (attempt === 1) results[index] = { status: 'rejected', reason: error };
-          }
-        }
-      }
+      // 候选模型一次生成 3 个方案，避免 3 个 fal 任务互相排队。
+      const batch = await requestLiveCandidateBatch(candidatePrompt(base, 0));
       if (token !== liveGenerationToken) return;
-      liveCandidates = await Promise.all(results
-        .filter((result) => result.status === 'fulfilled')
-        .map(async (result) => {
-          const candidate = result.value;
-          try {
-            const cleaned = await cleanWhiteBackground(candidate.url);
-            return { ...candidate, url: await isolateSingleSubject(cleaned) };
-          } catch (error) {
-            return candidate;
-          }
-        }));
+      if (!batch.length) throw new Error('没有拿到候选图片');
+      liveCandidates = await Promise.all(batch.map(async (candidate) => {
+        try {
+          const cleaned = await cleanWhiteBackground(candidate.url);
+          return { ...candidate, url: await isolateSingleSubject(cleaned) };
+        } catch (error) {
+          return candidate;
+        }
+      }));
       if (!liveCandidates.length) {
         throw new Error((results[0] && results[0].reason && results[0].reason.message) || '3 个候选都没有生成成功');
       }
@@ -1338,13 +1326,16 @@
 
   async function isolateSingleSubject(imageUrl) {
     const image = await loadImageElement(imageUrl);
-    const width = image.width;
-    const height = image.height;
+    // 候选图只需要在卡片里展示；限制像素处理尺寸，避免手机端
+    // 对 1024² 图像做多轮连通域扫描时卡住页面。
+    const scaleFactor = Math.min(1, 640 / Math.max(image.width, image.height));
+    const width = Math.max(1, Math.round(image.width * scaleFactor));
+    const height = Math.max(1, Math.round(image.height * scaleFactor));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(image, 0, 0);
+    ctx.drawImage(image, 0, 0, width, height);
     const frame = ctx.getImageData(0, 0, width, height);
     const pixels = frame.data;
     const corners = [
@@ -1491,18 +1482,18 @@
     cut.height = height;
     cut.getContext('2d').putImageData(cleaned, 0, 0);
     const result = document.createElement('canvas');
-    const size = 1024;
+    const size = 640;
     result.width = size;
     result.height = size;
     const resultCtx = result.getContext('2d');
     resultCtx.fillStyle = '#ffffff';
     resultCtx.fillRect(0, 0, size, size);
-    const padding = Math.round(Math.max(maxX - minX, maxY - minY) * 0.1) + 24;
+    const padding = Math.round(Math.max(maxX - minX, maxY - minY) * 0.1) + 18;
     const sourceX = Math.max(0, minX - padding);
     const sourceY = Math.max(0, minY - padding);
     const sourceW = Math.min(width - sourceX, maxX - minX + 1 + padding * 2);
     const sourceH = Math.min(height - sourceY, maxY - minY + 1 + padding * 2);
-    const scale = Math.min(860 / sourceW, 860 / sourceH);
+    const scale = Math.min((size - 36) / sourceW, (size - 36) / sourceH);
     const drawW = sourceW * scale;
     const drawH = sourceH * scale;
     resultCtx.drawImage(cut, sourceX, sourceY, sourceW, sourceH, (size - drawW) / 2, (size - drawH) / 2, drawW, drawH);
@@ -1511,12 +1502,15 @@
 
   async function cleanWhiteBackground(imageUrl) {
     const image = await loadImageElement(imageUrl);
+    const scale = Math.min(1, 640 / Math.max(image.width, image.height));
+    const width = Math.max(1, Math.round(image.width * scale));
+    const height = Math.max(1, Math.round(image.height * scale));
     const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(image, 0, 0);
-    const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, width, height);
+    const frame = ctx.getImageData(0, 0, width, height);
     const pixels = frame.data;
     for (let i = 0; i < pixels.length; i += 4) {
       const r = pixels[i];
