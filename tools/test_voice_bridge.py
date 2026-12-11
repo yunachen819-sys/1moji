@@ -135,7 +135,7 @@ class GenerateMappingTests(unittest.TestCase):
         self.assertEqual(params["customStyles"], ["镭射风"])
         self.assertEqual(params["personalities"], ["fierce", "soft"])
         self.assertEqual(params["entity"], "food")
-        self.assertEqual(len(params["description"]), 120)
+        self.assertEqual(len(params["description"]), 180)
 
         parsed = urllib.parse.urlsplit(studio_url)
         query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
@@ -284,6 +284,23 @@ class FunctionCallTests(unittest.TestCase):
         self.assertIsNotNone(self.session._pending_generation)
         self.session.send_text("开始生成")
         self.assertEqual(self.session.next_event(timeout=0.1)["type"], "voice.generate")
+
+    def test_tool_call_keeps_user_literal_description(self):
+        literal = "一只蓝色小水獭，戴红色帽子、绿色围巾，圆眼睛，短手短脚，手绘Q版，软萌治愈"
+        self.session._recent_user_texts = [literal]
+        self.session.handle_upstream_event({
+            "type": "response.function_call_arguments.done",
+            "items": [{
+                "call_id": "literal-call", "name": "generate_ip",
+                "arguments": json.dumps({
+                    "description": "一只蓝色小水獭", "styles": ["hand"],
+                    "personalities": ["soft"], "entity": "animal",
+                }, ensure_ascii=False),
+            }],
+        })
+        event = self.session.next_event(timeout=0.1)
+        self.assertEqual(event["type"], "voice.confirmation")
+        self.assertEqual(event["params"]["description"], literal)
 
     def test_confirmation_after_assistant_question_starts_generation(self):
         arguments = json.dumps({

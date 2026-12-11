@@ -120,7 +120,7 @@ GENERATE_IP_TOOL = {
             "styles": {"type": "array", "items": {"type": "string"}, "description": "画风 ID 或中文名"},
             "personalities": {"type": "array", "items": {"type": "string"}, "description": "性格 ID 或中文名"},
             "entity": {"type": "string", "enum": list(ENTITIES)},
-            "description": {"type": "string", "description": "完整形象描述，最多 120 字"},
+            "description": {"type": "string", "description": "完整形象描述，尽量保留用户原话，最多 280 字"},
         },
         "required": ["description"],
     },
@@ -258,7 +258,7 @@ def normalize_generate_params(arguments):
 
     raw_entity = _short(arguments.get("entity"), 40)
     entity = ENTITY_NAMES.get(raw_entity.lower(), "")
-    description = _short(arguments.get("description"), 120)
+    description = _short(arguments.get("description"), 280)
 
     return {
         "theme": theme,
@@ -811,7 +811,7 @@ class VoiceSession:
         cleaned = cleaned.strip("，。！？!?、 \n")
         if len(cleaned) < 4 or cleaned in {"设定整理好了", "整理好了", "已经整理好了", "好的", "好呀"}:
             return ""
-        return cleaned[:120]
+        return cleaned[:280]
 
     def _params_from_description(self, description):
         styles = []
@@ -842,6 +842,17 @@ class VoiceSession:
             "personalities": personalities[:5], "entity": entity, "description": description,
         }
 
+    def _latest_user_description(self):
+        """优先使用用户亲口说出的外形描述，避免模型的短摘要丢掉细节。"""
+        for value in reversed(self._recent_user_texts):
+            text = str(value or "").strip()
+            if len(text) < 8 or _is_confirmation(text):
+                continue
+            if self._is_explicit_generation_request(text) and len(text) <= 24:
+                continue
+            return text[:280]
+        return ""
+
     def _fallback_generation_params(self):
         parts = []
         for text in reversed(self._recent_user_texts):
@@ -857,7 +868,7 @@ class VoiceSession:
             parts.insert(0, value)
             if len("，".join(parts)) >= 24 or len(parts) >= 2:
                 break
-        description = self._confirmed_assistant_description() or "，".join(parts).strip()[:120]
+        description = self._confirmed_assistant_description() or self._latest_user_description() or "，".join(parts).strip()[:280]
         if not description:
             return None
         return self._params_from_description(description)
@@ -880,7 +891,18 @@ class VoiceSession:
         if subjects and not any(word in summary for word in subjects) and generic_subject:
             summary = original
         derived = self._params_from_description(summary)
-        params["description"] = summary
+        source_text = str(params.get("sourceText") or "")
+        explicit = re.search(r"(?:一只|一个|一条|一头|一颗|一棵|一朵|一位|一团|一块|一枚|一株|一根|一盏|一张|一群)\s*([^，。；]{1,18})", summary)
+        explicit_subject = explicit.group(1).strip() if explicit else ""
+        # 用户原话通常比摘要更有细节；但摘要明确提出一个新主体时，
+        # 它可能是在纠正旧描述，此时必须采用摘要。
+        if source_text and len(source_text) >= 24 and (
+            not explicit_subject or explicit_subject in source_text
+        ):
+            params["description"] = source_text
+        else:
+            params["description"] = summary
+            params["sourceText"] = summary
         # 只覆盖确认摘要里真正出现的风格 / 性格，避免把已有设定重置为默认值。
         if derived["styles"] != ["hand"] or "手绘" in summary:
             params["styles"] = derived["styles"]
@@ -1264,7 +1286,13 @@ class VoiceSession:
                 arguments = item.get("arguments") or {}
                 if isinstance(arguments, str):
                     arguments = json.loads(arguments)
-                params, studio_url = generate_params_and_url(arguments)
+                params = normalize_generate_params(arguments)
+                literal = self._latest_user_description()
+                if literal and len(literal) >= 10:
+                    # 工具参数可能只是模型摘要；用户原话更适合作为生图依据。
+                    params["description"] = literal
+                    params["sourceText"] = literal
+                studio_url = build_studio_url(params)
                 if self._generation_completed:
                     self._tool_result(call_id, {
                         "ok": True, "status": "already_generated", "studioUrl": studio_url,

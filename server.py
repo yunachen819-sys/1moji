@@ -80,8 +80,8 @@ DEFAULTS = {
     "FAL_UPLOAD_TIMEOUT": "90",
     "IMAGE_PROVIDER": "fal",
     "FAL_FLUX_EDIT_MODEL": "fal-ai/flux-2-pro/edit",
-    "FAL_CANDIDATE_MODEL": "fal-ai/flux/schnell",
-    "FAL_CANDIDATE_FALLBACK_MODEL": "fal-ai/flux-2-pro",
+    "FAL_CANDIDATE_MODEL": "fal-ai/flux-2-pro/edit",
+    "FAL_CANDIDATE_FALLBACK_MODEL": "fal-ai/flux/schnell",
     "FAL_IMAGE_TIMEOUT": "240",
     "TOKENHUB_API_KEY": "",
     "TOKENHUB_BASE_URL": "https://tokenhub.tencentmaas.com",
@@ -592,7 +592,10 @@ class MojiServer(ThreadingHTTPServer):
         return result, request_id, status, model
 
     def create_image(self, payload, fast_candidate=False):
+        candidate_model = getattr(self, "candidate_image_model", "")
         if fast_candidate and self.image_provider == "fal" and not payload.get("images"):
+            if candidate_model.endswith("/edit"):
+                return self.create_flux_edit(payload)
             return self.create_flux_candidate(payload)
         if self.image_provider == "fal":
             return self.create_flux_edit(payload)

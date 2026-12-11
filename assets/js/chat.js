@@ -1001,14 +1001,14 @@
   }
 
   function livePromptBase(params) {
-    const desc = String(params.description || '一个原创表情包角色').trim().slice(0, 180);
+    const desc = String(params.description || '一个原创表情包角色').trim().slice(0, 300);
     const styles = [
       ...(params.styles || []).map((id) => STYLE_NAMES[id] || id),
       ...(params.customStyles || []),
     ].filter(Boolean).join('、') || '手绘';
     const personalities = (params.personalities || [])
       .map((id) => PERSONALITY_NAMES[id] || id).filter(Boolean).join('、') || '软萌';
-    return `角色本体必须严格保持：${desc}。${subjectLock(desc)}${styles}风格，${personalities}性格。2D卡通贴纸，粗黑轮廓，平涂，纯白背景，单一完整角色。角色必须是正面或四分之三全身像，脸和眼睛完整可见，不要背对镜头、不要只画局部。头部、躯干、四肢和尾巴必须自然连接，数量正确；有尾巴时尾巴从身体后方自然长出，粗细和长度符合该动物，不能断裂、分叉、穿模、变成细管或额外肢体。不要文字、logo、场景或额外角色。`;
+    return `严格按照以下用户描述生成角色，描述中的动物/物体种类、颜色、服饰、配饰、动作和画风都必须出现，不能替换成泛泛的相似角色：${desc}。${subjectLock(desc)}${styles}风格，${personalities}性格。2D卡通贴纸，粗黑轮廓，平涂，纯白背景，单一完整角色。正面或四分之三全身像，脸和眼睛完整可见，不要背对、不要只画局部。头部、躯干、四肢和尾巴自然连接，数量正确；尾巴从身体后方自然长出，不能断裂、分叉、穿模或变成额外肢体。不要文字、logo、场景或额外角色。`;
   }
 
   async function loadLiveImageConfig(force = false) {
@@ -1048,7 +1048,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: String(prompt).slice(0, 700),
+        prompt: String(prompt).slice(0, 850),
         size: '1K',
         transparent: false,
         references: [],
@@ -1068,6 +1068,25 @@
       url: `${IMAGE_API}/${item.id}/file`,
       format: item.format || data.format,
     }));
+  }
+
+  async function requestLiveCandidateSet(base, config) {
+    const model = String((config && config.candidateModel) || '');
+    // schnell 适合批量三图；flux-2-pro 更忠于描述，使用 3 个并发单图请求。
+    if (/schnell/i.test(model)) return requestLiveCandidateBatch(candidatePrompt(base, 0));
+    const results = await Promise.allSettled([0, 1, 2].map(async (index) => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          return await requestLiveImage(candidatePrompt(base, index));
+        } catch (error) {
+          lastError = error;
+          if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 500));
+        }
+      }
+      throw lastError || new Error(`候选 ${index + 1} 生成失败`);
+    }));
+    return results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
   }
 
   function setLiveProgress(value, text) {
@@ -1250,8 +1269,8 @@
       const config = await loadLiveImageConfig(true);
       if (!config.enabled) throw new Error('AI 生图服务未启用，请先检查 .env 中的生图 Key');
       const base = livePromptBase(params);
-      // 候选模型一次生成 3 个方案，避免 3 个 fal 任务互相排队。
-      const batch = await requestLiveCandidateBatch(candidatePrompt(base, 0));
+      // 候选模型：schnell 批量三图；flux-2-pro 并发三图，优先描述一致性。
+      const batch = await requestLiveCandidateSet(base, config);
       if (token !== liveGenerationToken) return;
       if (!batch.length) throw new Error('没有拿到候选图片');
       liveCandidates = await Promise.all(batch.map(async (candidate) => {
