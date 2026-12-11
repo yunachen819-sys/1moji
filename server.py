@@ -546,7 +546,7 @@ class MojiServer(ThreadingHTTPServer):
         body = {
             "prompt": payload["prompt"],
             "image_size": "square_hd",
-            "num_images": 3,
+            "num_images": 3 if payload.get("candidateBatch") else 1,
             "sync_mode": False,
             "output_format": "jpeg",
             "enable_safety_checker": True,
