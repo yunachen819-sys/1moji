@@ -845,46 +845,61 @@ class Handler(SimpleHTTPRequestHandler):
             self.fail(503, "database_unavailable", "文件索引暂时无法写入，请稍后重试")
         return True
 
+    def _serve_creation_object(self, obj):
+        size = obj["size"]
+        start, end = 0, size - 1
+        partial = False
+        range_header = self.headers.get("Range", "")
+        match = re.fullmatch(r"bytes=(\d+)-(\d*)", range_header)
+        if match:
+            start = int(match.group(1))
+            end = min(size - 1, int(match.group(2)) if match.group(2) else size - 1)
+            if start >= size or end < start:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            partial = True
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", obj["contentType"])
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "private, max-age=3600")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+        if partial:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        with open(obj["path"], "rb") as handle:
+            handle.seek(start)
+            remaining = end - start + 1
+            while remaining:
+                chunk = handle.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
     def handle_creation_object_get(self, object_id):
         user = self._creation_user()
         if not user:
             return
         try:
             obj = self.server.creations.get_object(user["id"], object_id)
-            size = obj["size"]
-            start, end = 0, size - 1
-            partial = False
-            range_header = self.headers.get("Range", "")
-            match = re.fullmatch(r"bytes=(\d+)-(\d*)", range_header)
-            if match:
-                start = int(match.group(1))
-                end = min(size - 1, int(match.group(2)) if match.group(2) else size - 1)
-                if start >= size or end < start:
-                    self.send_response(416)
-                    self.send_header("Content-Range", "bytes */%d" % size)
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
-                    return
-                partial = True
-            self.send_response(206 if partial else 200)
-            self.send_header("Content-Type", obj["contentType"])
-            self.send_header("Content-Length", str(end - start + 1))
-            self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Cache-Control", "private, max-age=3600")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
-            if partial:
-                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
-            self.end_headers()
-            with open(obj["path"], "rb") as handle:
-                handle.seek(start)
-                remaining = end - start + 1
-                while remaining:
-                    chunk = handle.read(min(1024 * 1024, remaining))
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
-                    remaining -= len(chunk)
+            self._serve_creation_object(obj)
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except (OSError, sqlite3.Error):
+            self.fail(503, "object_unavailable", "文件暂时无法读取，请稍后重试")
+
+    def handle_admin_creation_object_get(self, object_id):
+        admin = self._require_admin()
+        if not admin:
+            return
+        try:
+            obj = self.server.creations.get_object_any(object_id)
+            self._serve_creation_object(obj)
         except auth.AuthError as exc:
             self.fail(exc.status, exc.code, exc.message)
         except (OSError, sqlite3.Error):
@@ -1108,7 +1123,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def handle_admin_get(self, path, query):
         if path == "/api/admin/config":
-            self.send_json(200, {"ok": True, "features": ["overview", "users", "roles", "status", "logs", "content"]})
+            self.send_json(200, {"ok": True, "features": ["overview", "users", "roles", "status", "logs", "content", "creations"]})
             return
         admin = self._require_admin()
         if not admin:
@@ -1116,6 +1131,21 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if path == "/api/admin/content":
                 self.send_json(200, {"ok": True, **self.server.content.payload()})
+                return
+            if path == "/api/admin/creations":
+                def admin_argument(name, default=""):
+                    values = query.get(name)
+                    return values[0] if values else default
+                records = self.server.creations.admin_list_creations(
+                    kind=admin_argument("kind"),
+                    query=admin_argument("query"),
+                    limit=500,
+                )
+                self.send_json(200, {
+                    "ok": True,
+                    "records": records,
+                    "stats": self.server.creations.admin_stats(),
+                })
                 return
             if path == "/api/admin/overview":
                 self.send_json(200, {"ok": True, **self.server.auth.admin_overview()})
@@ -1272,7 +1302,11 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if path.startswith("/api/admin/"):
-            self.handle_admin_get(path, query)
+            admin_object = re.fullmatch(r"/api/admin/creation-objects/([a-f0-9]{32})", path)
+            if admin_object:
+                self.handle_admin_creation_object_get(admin_object.group(1))
+            else:
+                self.handle_admin_get(path, query)
             return
 
         if path == "/api/auth/config":

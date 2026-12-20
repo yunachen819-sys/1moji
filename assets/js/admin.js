@@ -465,6 +465,8 @@
       $("#adminLoading").hidden = true;
       $("#adminApp").hidden = false;
       document.title = "数据概览 · 1moji 管理后台";
+      window.MojiAdminReady = true;
+      window.dispatchEvent(new CustomEvent("moji:admin-ready", { detail: { user: state.me } }));
       await Promise.all([loadOverview(), loadUsers()]);
     } catch (error) {
       if (!error.handled) {

@@ -299,6 +299,74 @@ class CreationStore:
             ).fetchall()
         return [json.loads(row["record_json"]) for row in rows]
 
+    def admin_list_creations(self, kind="", query="", limit=500):
+        """管理员视图：跨账号列出创作记录及归属账号。"""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 1000:
+            raise AuthError(400, "invalid_limit", "作品列表数量需为 0–1000 的整数")
+        kind = str(kind or "").strip().lower()
+        if kind not in ("", "ip", "pack", "video"):
+            raise AuthError(400, "invalid_kind", "作品类型无效")
+        query = str(query or "").strip().casefold()
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT c.owner_user_id, c.id, c.kind, c.title, c.record_json,
+                       c.created_at, c.updated_at, u.username, u.email, u.role, u.status
+                FROM creations c
+                JOIN users u ON u.id = c.owner_user_id
+                ORDER BY c.updated_at DESC, c.rowid DESC
+                """
+            ).fetchall()
+        result = []
+        for row in rows:
+            try:
+                record = json.loads(row["record_json"])
+            except (TypeError, ValueError):
+                continue
+            if kind and row["kind"] != kind:
+                continue
+            owner_name = row["username"] or row["email"] or ("用户 %s" % row["owner_user_id"])
+            haystack = " %s %s %s" % (owner_name, row["title"], row["id"])
+            if query and query not in haystack.casefold():
+                continue
+            result.append({
+                "id": row["id"],
+                "kind": row["kind"],
+                "title": row["title"],
+                "owner": {
+                    "id": row["owner_user_id"],
+                    "username": row["username"],
+                    "email": row["email"],
+                    "displayName": owner_name,
+                    "isAdmin": row["role"] == "admin",
+                    "status": row["status"],
+                },
+                "record": record,
+                "createdAt": row["created_at"],
+                "updatedAt": row["updated_at"],
+            })
+            if len(result) >= limit:
+                break
+        return result
+
+    def admin_stats(self):
+        with self._connection() as connection:
+            row = connection.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM creations) AS creations,
+                    (SELECT COUNT(*) FROM creation_objects) AS objects,
+                    COALESCE((SELECT SUM(byte_size) FROM creation_objects), 0) AS bytes,
+                    (SELECT COUNT(DISTINCT owner_user_id) FROM creations) AS authors
+                """
+            ).fetchone()
+        return {
+            "creations": row["creations"],
+            "objects": row["objects"],
+            "bytes": row["bytes"],
+            "authors": row["authors"],
+        }
+
     def upsert_creation(self, user_id, record):
         user_id = self._user_id(user_id)
         if not isinstance(record, dict):
@@ -550,6 +618,23 @@ class CreationStore:
             row = connection.execute(
                 "SELECT * FROM creation_objects WHERE id = ? AND owner_user_id = ?",
                 (object_id, user_id),
+            ).fetchone()
+        if row is None:
+            raise AuthError(404, "object_not_found", "对象不存在")
+        full_path = self._safe_object_path(object_id, row["storage_path"], must_exist=True)
+        return {
+            "id": object_id,
+            "path": full_path,
+            "size": row["byte_size"],
+            "contentType": row["content_type"],
+        }
+
+    def get_object_any(self, id):
+        """管理员读取任意用户的对象；路径校验与普通读取一致。"""
+        object_id = self._object_id(id)
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM creation_objects WHERE id = ?", (object_id,)
             ).fetchone()
         if row is None:
             raise AuthError(404, "object_not_found", "对象不存在")

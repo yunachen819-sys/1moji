@@ -7,6 +7,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import auth
@@ -84,6 +85,27 @@ class CreationApiTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/creations/delete", {"id": "voice-ip-test"}, 2)[1]["removed"], False)
         self.assertEqual(self.request("POST", "/api/creations/delete", {"id": "voice-ip-test"}, 1)[1]["removed"], True)
         self.assertEqual(self.request("GET", "/api/creations", user=1)[1]["records"], [])
+
+    def test_admin_can_list_user_creations_and_read_objects(self):
+        self.httpd.auth.set_admin_by_identifier("用户1", True)
+        status, result = self.request("POST", "/api/creation-objects", b"\x89PNG\r\n\x1a\nadmin-image", 1, "image/png")
+        self.assertEqual(status, 201)
+        obj = result["object"]
+        status, _ = self.request("POST", "/api/creations/save", {"record": {
+            "id": "admin-view-ip", "kind": "ip", "characterName": "后台可见作品",
+            "title": "后台可见作品", "ipImage": obj["url"], "createdAt": 123,
+        }}, 1)
+        self.assertEqual(status, 200)
+        status, data = self.request("GET", "/api/admin/creations?query=" + urllib.parse.quote("后台可见"), user=1)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(data["records"]), 1)
+        self.assertEqual(data["records"][0]["record"]["ipImage"], obj["url"])
+        self.assertEqual(data["records"][0]["owner"]["username"], "用户1")
+        self.assertEqual(data["stats"]["authors"], 1)
+        status, payload = self.request("GET", obj["url"].replace("/api/creation-objects/", "/api/admin/creation-objects/"), user=1)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(self.request("GET", "/api/admin/creations", user=2)[0], 403)
 
     def test_history_and_clear_are_per_user(self):
         for user in (1, 2):
