@@ -299,6 +299,26 @@ class CreationStore:
             ).fetchall()
         return [json.loads(row["record_json"]) for row in rows]
 
+    def get_creation(self, user_id, creation_id):
+        user_id = self._user_id(user_id)
+        creation_id = self._creation_id(creation_id)
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT record_json, title, kind, created_at, updated_at FROM creations WHERE owner_user_id = ? AND id = ?",
+                (user_id, creation_id),
+            ).fetchone()
+        if row is None:
+            raise AuthError(404, "creation_not_found", "用户作品不存在")
+        record = json.loads(row["record_json"])
+        return {
+            "id": creation_id,
+            "kind": row["kind"],
+            "title": row["title"],
+            "record": record,
+            "createdAt": row["created_at"],
+            "updatedAt": row["updated_at"],
+        }
+
     def admin_list_creations(self, kind="", query="", limit=500):
         """管理员视图：跨账号列出创作记录及归属账号。"""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 1000:

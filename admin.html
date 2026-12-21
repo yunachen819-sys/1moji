@@ -17,8 +17,8 @@
   <link rel="stylesheet" href="assets/css/style.css?v=20261209-17">
   <link rel="stylesheet" href="assets/css/admin.css?v=20261206-2">
   <link rel="stylesheet" href="assets/css/admin-content.css?v=20261206-1">
-  <link rel="stylesheet" href="assets/css/admin-creations.css?v=20261220-3">
-  <script src="assets/js/i18n-data.js?v=20261220-1" defer></script>
+  <link rel="stylesheet" href="assets/css/admin-creations.css?v=20261220-4">
+  <script src="assets/js/i18n-data.js?v=20261220-2" defer></script>
   <script src="assets/js/i18n.js?v=20261208-15" defer></script>
 </head>
 <body data-page="admin">
@@ -149,7 +149,7 @@
 
         <section class="admin-section admin-creations-section" id="creationsSection" aria-labelledby="creationsTitle">
           <header class="admin-section-head admin-section-head--compact">
-            <div><p class="section-kicker">USER CREATIONS · 用户作品</p><h2 id="creationsTitle">用户生成的作品 <span class="admin-count-badge" id="adminCreationsSummary">—</span></h2><p>查看登录用户保存的 IP、表情包和 AI 短片。这里只读，不会修改用户作品；可先筛选好的素材，再决定是否制作成公开作品。</p></div>
+            <div><p class="section-kicker">USER CREATIONS · 用户作品</p><h2 id="creationsTitle">用户生成的作品 <span class="admin-count-badge" id="adminCreationsSummary">—</span></h2><p>查看登录用户保存的 IP、表情包和 AI 短片。这里不会修改原作品；可把合适的素材复制到公开作品管理，再继续编辑和上架。</p></div>
             <button class="admin-refresh" id="refreshAdminCreations" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>刷新作品</span></button>
           </header>
           <form class="admin-filters" id="adminCreationsFilters">
@@ -191,7 +191,7 @@
           <div class="admin-log-list" id="logsList"></div>
         </section>
 
-        <footer class="admin-footer"><span>1moji ADMIN · 数据变更实时写入 SQLite</span><span>用户作品只读查看；素材需管理员另行制作成公开作品</span></footer>
+        <footer class="admin-footer"><span>1moji ADMIN · 数据变更实时写入 SQLite</span><span>用户作品可复制到公开作品草稿；原作品不会被修改</span></footer>
       </main>
     </div>
   </div>
@@ -238,8 +238,8 @@
 
   <script src="assets/js/common.js?v=20261209-5" defer></script>
   <script src="assets/js/admin.js?v=20261220-2" defer></script>
-  <script src="assets/js/admin-content.js?v=20261206-1" defer></script>
-  <script src="assets/js/admin-creations.js?v=20261220-2" defer></script>
+  <script src="assets/js/admin-content.js?v=20261220-2" defer></script>
+  <script src="assets/js/admin-creations.js?v=20261220-3" defer></script>
   <script src="assets/js/icp-notice.js?v=20261209-2" defer></script>
 </body>
 </html>

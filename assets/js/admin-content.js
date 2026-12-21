@@ -8,7 +8,7 @@
   const { api, notify, showError, clearError, loadOverview } = window.MojiAdmin;
   const state = {
     works: [],
-    expandedId: "maodan",
+    expandedId: "",
     busy: false,
     coverWorkId: null,
     stickerImageData: "",
@@ -85,7 +85,6 @@
     const published = state.works.filter((work) => work.status === "published");
     const stickerCount = published.reduce((sum, work) => sum + work.count, 0);
     $("#contentSummary").textContent = `${published.length} 套上架 · ${stickerCount} 枚`;
-    if (!state.works.some((work) => work.id === state.expandedId) && state.works[0]) state.expandedId = state.works[0].id;
     container.innerHTML = state.works.map(workCard).join("");
   }
 
@@ -423,6 +422,7 @@
     if (event.target === $("#contentConfirmDialog")) closeConfirm();
   });
   $("#refreshContent").addEventListener("click", loadContent);
+  window.addEventListener("moji:admin-content-refresh", () => loadContent());
 
   loadContent();
 })();

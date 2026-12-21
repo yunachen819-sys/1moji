@@ -41,6 +41,10 @@
         : '<div class="admin-creation-media admin-creation-media--empty">无预览图</div>');
     const packs = item.kind === "pack" && Array.isArray(record.items) && record.items.length
       ? `<span class="admin-creation-meta">${record.items.length} 枚表情</span>` : "";
+    const canPublish = Boolean(owner.id && item.id);
+    const publish = canPublish
+      ? `<button class="admin-creation-publish" type="button" data-publish-owner="${escapeHtml(owner.id)}" data-publish-id="${escapeHtml(item.id)}">${item.kind === "video" ? "上传封面到公开作品" : "上传到公开作品"}</button>`
+      : "";
     const created = Number(item.updatedAt || item.createdAt || record.createdAt || 0);
     const date = created ? new Date(created).toLocaleString("zh-CN", {
       month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
@@ -52,6 +56,7 @@
         <h3 title="${escapeHtml(title)}">${escapeHtml(title)}</h3>
         <p class="admin-creation-owner"><span class="admin-user-avatar" aria-hidden="true">${escapeHtml(Array.from(String(owner.displayName || "用户"))[0])}</span><b>${escapeHtml(owner.displayName || "未知用户")}</b><span>${escapeHtml(owner.username || owner.email || "")}</span></p>
         ${packs}
+        ${publish}
         <code>${escapeHtml(item.id)}</code>
       </div>
     </article>`;
@@ -106,6 +111,31 @@
     });
     const refresh = $("#refreshAdminCreations");
     if (refresh) refresh.addEventListener("click", load);
+    const grid = $("#adminCreationsGrid");
+    if (grid) grid.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-publish-id]");
+      if (!button || !window.MojiAdmin) return;
+      if (!window.confirm("把这条用户作品复制到公开作品管理吗？会创建一套未上架的草稿，原作品不会被修改。")) return;
+      button.disabled = true;
+      const original = button.textContent;
+      button.textContent = "正在上传…";
+      try {
+        const data = await window.MojiAdmin.api("/api/admin/creations/publish", {
+          method: "POST",
+          body: {
+            ownerUserId: Number(button.dataset.publishOwner),
+            id: button.dataset.publishId,
+          },
+        });
+        window.MojiAdmin.notify(data.warning || "已上传到公开作品管理，可在作品管理中编辑并上架");
+        window.dispatchEvent(new CustomEvent("moji:admin-content-refresh"));
+        button.textContent = "已上传";
+      } catch (error) {
+        if (!error.handled) window.MojiAdmin.showError(error.message);
+        button.disabled = false;
+        button.textContent = original;
+      }
+    });
     document.addEventListener("click", (event) => {
       const nav = event.target.closest('[data-section="creationsSection"]');
       if (nav) load();

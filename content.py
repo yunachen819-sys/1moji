@@ -266,6 +266,60 @@ class ContentStore:
     def _touch(connection, work_id):
         connection.execute("UPDATE works SET updated_at = ? WHERE id = ?", (int(time.time()), work_id))
 
+    def create_user_work(self, admin_id, name, subtitle, tagline, description, cover_image, stickers, source=None):
+        """把管理员选中的用户作品复制为公开作品管理中的草稿。"""
+        name = self._text(name, "作品名称", 30)
+        subtitle = self._text(subtitle, "作品副标题", 40)
+        tagline = self._text(tagline, "一句话介绍", 120)
+        description = self._text(description, "作品介绍", 500)
+        if not cover_image:
+            raise AuthError(409, "image_required", "用户作品里没有可上传的图片素材")
+        stickers = stickers[:MAX_STICKERS_PER_WORK]
+        if not stickers:
+            raise AuthError(409, "sticker_required", "用户作品里没有可上传的表情图片")
+        new_files = []
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                work_id = "user-" + uuid.uuid4().hex[:16]
+                cover_url, cover_file = self._save_asset(connection, *cover_image)
+                new_files.append(cover_file)
+                sticker_rows = []
+                for index, (label, moods, image) in enumerate(stickers):
+                    url, file_path = self._save_asset(connection, *image)
+                    new_files.append(file_path)
+                    sticker_rows.append((work_id, uuid.uuid4().hex[:12],
+                                         self._text(label, "表情文案", 20)[:20],
+                                         json.dumps(self._moods(moods), ensure_ascii=False),
+                                         url, index, int(time.time())))
+                sort_order = connection.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM works").fetchone()[0]
+                metadata = {
+                    "latin": "USER",
+                    "note": "用户作品",
+                    "source": source or {},
+                }
+                now = int(time.time())
+                connection.execute("""
+                    INSERT INTO works (id, name, subtitle, tagline, description, cover_url,
+                        metadata_json, status, sort_order, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'unpublished', ?, ?)
+                """, (work_id, name, subtitle, tagline, description, cover_url,
+                      json.dumps(metadata, ensure_ascii=False), sort_order, now))
+                for row in sticker_rows:
+                    connection.execute("""
+                        INSERT INTO stickers (work_id, key, label, moods_json, src, sort_order, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, row)
+                self._log(connection, admin_id, name, "content.work.import_user", {
+                    "workId": work_id, "source": source or {},
+                })
+                result = self._serialize_work(connection, self._work_row(connection, work_id))
+        except Exception:
+            for path in new_files:
+                self._discard_new_file(path)
+            raise
+        return result
+
     def update_work(self, admin_id, work_id, values):
         if not isinstance(values, dict):
             raise AuthError(400, "invalid_content", "作品信息不完整")

@@ -1170,6 +1170,86 @@ class Handler(SimpleHTTPRequestHandler):
         except sqlite3.Error:
             self.fail(503, "admin_unavailable", "后台数据暂时无法读取，请稍后重试")
 
+    def _creation_image_sources(self, record):
+        kind = record.get("kind")
+        if kind == "video":
+            return [("AI 短片封面", record.get("poster") or record.get("ipImage") or record.get("cover") or record.get("dataUrl"))]
+        if kind == "pack":
+            found = []
+            for item in record.get("items") or []:
+                if not isinstance(item, dict):
+                    continue
+                source = item.get("dataUrl") or item.get("thumb") or item.get("image")
+                if source:
+                    found.append((item.get("label") or "表情", source))
+            if not found:
+                found = [("主形象", record.get("ipImage") or record.get("ipOriginal") or record.get("dataUrl"))]
+            return found
+        return [("主形象", record.get("ipImage") or record.get("ipOriginal") or record.get("dataUrl") or record.get("poster"))]
+
+    def _decode_creation_image(self, source):
+        if not isinstance(source, str) or not source:
+            raise ValueError("用户作品中没有可上传的图片")
+        match = re.fullmatch(r"/api/(?:admin/)?creation-objects/([a-f0-9]{32})", source)
+        if match:
+            obj = self.server.creations.get_object_any(match.group(1))
+            if obj["size"] > content_module.MAX_IMAGE_BYTES:
+                raise ValueError("图片超过公开作品 5MB 限制，请先在用户作品里换一张更小的图")
+            with open(obj["path"], "rb") as handle:
+                raw = handle.read()
+            return raw, obj["contentType"]
+        if source.startswith("data:image/"):
+            raw, content_type = decode_data_url_image(source)
+            if len(raw) > content_module.MAX_IMAGE_BYTES:
+                raise ValueError("图片超过公开作品 5MB 限制")
+            return raw, content_type
+        raise ValueError("用户作品图片地址不受支持，无法上传到公开作品")
+
+    def _handle_creation_publish(self, payload, admin):
+        try:
+            owner_id = int(payload.get("ownerUserId"))
+            record_id = payload.get("id")
+            if owner_id <= 0 or not isinstance(record_id, str):
+                raise auth.AuthError(400, "invalid_creation", "请选择要上传的用户作品")
+            item = self.server.creations.get_creation(owner_id, record_id)
+            record = item["record"]
+            sources = []
+            seen = set()
+            for label, source in self._creation_image_sources(record):
+                if source and source not in seen:
+                    seen.add(source)
+                    sources.append((label, source))
+            if not sources:
+                raise auth.AuthError(409, "no_creation_image", "这条用户作品没有可上传的图片素材")
+            images = []
+            for label, source in sources[:content_module.MAX_STICKERS_PER_WORK]:
+                raw, content_type = self._decode_creation_image(source)
+                images.append((label or "表情", ["开心"], (raw, content_type)))
+            name = str(record.get("characterName") or record.get("title") or item.get("title") or "用户作品")[:30]
+            work = self.server.content.create_user_work(
+                admin["id"], name, "用户作品",
+                "来自用户的原创 IP 作品", "由管理员从用户作品导入，可在公开作品管理中继续编辑和发布。",
+                images[0][2], images,
+                {"ownerUserId": owner_id, "recordId": record_id, "kind": item.get("kind")},
+            )
+            warning = ""
+            if item.get("kind") == "video":
+                warning = "AI 短片已按封面静帧导入公开作品；当前公开作品支持图片表情素材，原视频仍保留在用户作品中。"
+            self.send_json(200, {
+                "ok": True,
+                "work": work,
+                "warning": warning,
+                "works": self.server.content.list_works(),
+            })
+        except ValueError as exc:
+            self.fail(400, "bad_creation_image", str(exc))
+        except auth.AuthError as exc:
+            self.fail(exc.status, exc.code, exc.message)
+        except sqlite3.Error:
+            self.fail(503, "database_unavailable", "作品数据库暂时不可用，请稍后重试")
+        except (OSError, AttributeError):
+            self.fail(503, "content_unavailable", "公开作品素材暂时无法写入，请稍后重试")
+
     def _content_image(self, payload, required=True):
         image = payload.get("image")
         if image is None and not required:
@@ -1229,6 +1309,7 @@ class Handler(SimpleHTTPRequestHandler):
             "/api/admin/content/work/order", "/api/admin/content/work/cover",
             "/api/admin/content/sticker", "/api/admin/content/sticker/update",
             "/api/admin/content/sticker/delete", "/api/admin/content/sticker/order",
+            "/api/admin/creations/publish",
         )
         if path not in allowed:
             self.fail(404, "not_found", "管理接口不存在")
@@ -1246,6 +1327,9 @@ class Handler(SimpleHTTPRequestHandler):
             )
             if not isinstance(payload, dict):
                 raise auth.AuthError(400, "invalid_request", "请求内容不完整")
+            if path == "/api/admin/creations/publish":
+                self._handle_creation_publish(payload, admin)
+                return
             if is_content:
                 self._handle_content_post(path, payload, admin)
                 return

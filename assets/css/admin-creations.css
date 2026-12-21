@@ -103,6 +103,25 @@
 .admin-creation-owner b { flex: none; }
 .admin-creation-owner span:last-child { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .admin-creation-meta { display: inline-block; margin-bottom: 7px; color: var(--muted); font-size: 9px; }
+.admin-creation-publish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 32px;
+  margin: 2px 0 9px;
+  padding: 5px 9px;
+  border: 1.3px solid var(--ink);
+  border-radius: 9px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-creation-publish:hover { transform: translateY(-1px); box-shadow: 1px 2px 0 var(--ink); }
+.admin-creation-publish:disabled { opacity: .55; cursor: default; transform: none; box-shadow: none; }
 .admin-creation-body code {
   display: block;
   overflow: hidden;

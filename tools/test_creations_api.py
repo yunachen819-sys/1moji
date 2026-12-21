@@ -107,6 +107,27 @@ class CreationApiTests(unittest.TestCase):
         self.assertEqual(payload[:8], b"\x89PNG\r\n\x1a\n")
         self.assertEqual(self.request("GET", "/api/admin/creations", user=2)[0], 403)
 
+    def test_admin_can_publish_user_creation_to_public_works(self):
+        self.httpd.auth.set_admin_by_identifier("用户1", True)
+        status, result = self.request("POST", "/api/creation-objects", b"\x89PNG\r\n\x1a\npublic-import", 1, "image/png")
+        self.assertEqual(status, 201)
+        obj = result["object"]
+        status, _ = self.request("POST", "/api/creations/save", {"record": {
+            "id": "import-me", "kind": "ip", "characterName": "导入角色",
+            "title": "导入角色", "ipImage": obj["url"], "createdAt": 12,
+        }}, 1)
+        self.assertEqual(status, 200)
+        status, data = self.request("POST", "/api/admin/creations/publish", {
+            "ownerUserId": 1, "id": "import-me",
+        }, 1)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["work"]["name"], "导入角色")
+        self.assertEqual(data["work"]["status"], "unpublished")
+        self.assertEqual(data["work"]["count"], 1)
+        contents = self.request("GET", "/api/admin/content", user=1)[1]["works"]
+        self.assertTrue(any(work["id"] == data["work"]["id"] for work in contents))
+
     def test_history_and_clear_are_per_user(self):
         for user in (1, 2):
             self.assertEqual(self.request("POST", "/api/creation-history/view", {"id": "maodan"}, user)[0], 200)
