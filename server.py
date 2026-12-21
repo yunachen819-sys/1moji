@@ -1213,23 +1213,41 @@ class Handler(SimpleHTTPRequestHandler):
                 raise auth.AuthError(400, "invalid_creation", "请选择要上传的用户作品")
             item = self.server.creations.get_creation(owner_id, record_id)
             record = item["record"]
-            sources = []
+            include_children = payload.get("includeChildren", True) is not False
+            children = []
+            if include_children and item.get("kind") == "ip":
+                children = [
+                    child for child in self.server.creations.list_creations(owner_id, 1000)
+                    if isinstance(child, dict) and child.get("ipId") == record_id
+                ]
+            ip_sources = []
             seen = set()
             for label, source in self._creation_image_sources(record):
                 if source and source not in seen:
                     seen.add(source)
-                    sources.append((label, source))
-            if not sources:
+                    ip_sources.append((label, source))
+            sticker_sources = []
+            for child in children:
+                if child.get("kind") != "pack":
+                    continue
+                for label, source in self._creation_image_sources(child):
+                    if source and source not in seen:
+                        seen.add(source)
+                        sticker_sources.append((label, source))
+            if not sticker_sources:
+                sticker_sources = ip_sources
+            if not ip_sources or not sticker_sources:
                 raise auth.AuthError(409, "no_creation_image", "这条用户作品没有可上传的图片素材")
             images = []
-            for label, source in sources[:content_module.MAX_STICKERS_PER_WORK]:
+            for label, source in sticker_sources[:content_module.MAX_STICKERS_PER_WORK]:
                 raw, content_type = self._decode_creation_image(source)
                 images.append((label or "表情", ["开心"], (raw, content_type)))
+            cover_raw, cover_type = self._decode_creation_image(ip_sources[0][1])
             name = str(record.get("characterName") or record.get("title") or item.get("title") or "用户作品")[:30]
             work = self.server.content.create_user_work(
                 admin["id"], name, "用户作品",
                 "来自用户的原创 IP 作品", "由管理员从用户作品导入，可在公开作品管理中继续编辑和发布。",
-                images[0][2], images,
+                (cover_raw, cover_type), images,
                 {"ownerUserId": owner_id, "recordId": record_id, "kind": item.get("kind")},
             )
             warning = ""
