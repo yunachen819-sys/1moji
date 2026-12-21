@@ -1182,10 +1182,15 @@ body[data-page="admin"] {
   place-items: center;
   width: 29px;
   height: 29px;
+  padding: 0;
   border: 1px solid var(--ink);
   border-radius: 50%;
   background: var(--white);
-  font-size: 20px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
 }
 
 .admin-dialog-icon {
