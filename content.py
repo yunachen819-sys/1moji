@@ -200,9 +200,18 @@ class ContentStore:
             for item in sticker_items:
                 for mood in item["moods"]:
                     defaults.setdefault(mood, item["label"])
+        # 用户导入或后台新增的作品可能没有内置作品的全部展示元数据。
+        # 首页渲染依赖这些字段，缺失时必须补默认值，不能让整套作品消失。
+        metadata.setdefault("latin", "ORIGINAL")
+        metadata.setdefault("note", "原创 IP")
+        metadata.setdefault("color", "yellow")
+        metadata.setdefault("theme", "#F9E5A6")
+        metadata.setdefault("tags", ["原创", "作品"])
+        metadata.setdefault("isNew", False)
         character = dict(metadata)
         character.update({
             "id": row["id"], "name": row["name"],
+            "no": metadata.get("no") or str(int(row["sort_order"]) + 1).zfill(2),
             "title": "%s · %s" % (row["name"], row["subtitle"]),
             "subtitle": row["subtitle"], "tagline": row["tagline"],
             "description": row["description"], "cover": row["cover_url"], "avatar": avatar,
@@ -239,6 +248,7 @@ class ContentStore:
             work.pop("status", None)
             work.pop("sortOrder", None)
             work.pop("updatedAt", None)
+            work.pop("source", None)
         clips = []
         maodan = characters.get("maodan")
         if maodan:

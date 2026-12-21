@@ -69,7 +69,7 @@
             <span class="work-index" aria-hidden="true">${work.no}</span>
           </div>
           <p class="work-tagline">${escapeHtml(work.tagline)}</p>
-          <div class="work-tags">${work.tags.map((tag) => `<span class="tag">#${escapeHtml(tag)}</span>`).join("")}</div>
+          <div class="work-tags">${(work.tags || []).map((tag) => `<span class="tag">#${escapeHtml(tag)}</span>`).join("")}</div>
           <div class="work-foot">
             <span>${detailLine}</span>
             <span class="work-arrow" aria-hidden="true">
@@ -139,9 +139,9 @@
           work.subtitle,
           work.tagline,
           work.description,
-          ...work.tags,
-          ...work.stickers.map((s) => s.label),
-          ...work.stickers.flatMap((s) => s.moods),
+          ...(work.tags || []),
+          ...(work.stickers || []).map((s) => s.label),
+          ...(work.stickers || []).flatMap((s) => s.moods),
         ].join(" ").toLowerCase();
         return haystack.includes(needle);
       });
@@ -280,7 +280,7 @@
     els.modalTitle.textContent = work.title;
     els.modalSub.textContent = `${work.note} · ${work.count} 枚表情`;
     els.modalDesc.textContent = work.description;
-    els.modalTags.innerHTML = work.tags.map((tag) => `<span class="tag">#${escapeHtml(tag)}</span>`).join("");
+    els.modalTags.innerHTML = (work.tags || []).map((tag) => `<span class="tag">#${escapeHtml(tag)}</span>`).join("");
     els.modalStickers.innerHTML = work.stickers
       .map(
         (sticker) => `
